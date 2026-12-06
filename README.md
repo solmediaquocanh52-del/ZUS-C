@@ -1,8 +1,16 @@
-# ZUS 1.4.46 (gói com.anhdang.zalounseen)
+# ZUS 1.4.47 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.47
+
+Bản SỬA VĂNG + sửa hai điểm chết của làm mờ danh sách, theo bằng chứng máy thật của 1.4.46 (log phiên 17:52 + file .ips anh gửi; gửi đếm ngược đã chạy thật ở 1.4.43 và bản sửa chữ của Anonymous giữ nguyên từng dòng; logic 45 cửa chặn không đổi một dòng). Ba phần việc:
+
+1. **Sửa văng — đồng bộ luồng kho thu hồi.** File .ips `Zalo-2026-12-06-175420.ips`: văng lúc 17:54:18, `EXC_BAD_ACCESS` tại 0x78 trên luồng phụ xử lý loạt tin (`dispatch_apply`), ngăn xếp Zalo → `ZUS.dylib` → `setObject:forKeyedSubscript:`; log cùng giây là cụm "kho thu hồi: đã cất 1 tin" dồn dập xen các dòng chặn thu hồi. Nguyên nhân: các cửa thu hồi chạy **song song trên nhiều luồng phụ** mà kho không có khoá nào — từ điển parser đi cùng (`gVaultParsers`) bị ghi đồng thời, vòng đọc–sửa–ghi kho trong prefs cũng đua nhau. Nay **mọi lần chạm vào kho** (cất parser, lấy parser, cất tin — toàn thân hàm cất) chạy nối tiếp qua **một hàng đợi riêng của kho** (hàng đợi serial + khoá specific để lời gọi lồng nhau chạy thẳng, không kẹt); lần dùng kho đầu tiên ghi log "kho thu hồi: đồng bộ luồng đã bật". Rà cùng họ trên đường xử lý tin: sổ mã media của lớp viết-lại nạp bằng `dispatch_once` (bản cũ tạo tập không khoá), sổ mã đã xử lý của lớp viết-lại nay qua một khoá `@synchronized` riêng; các sổ đã có khoá sẵn giữ nguyên; bản đồ tên kho chỉ được gọi từ màn hình kho trên luồng giao diện nên để nguyên. **Hành vi cất giữ nguyên**: cùng khoá, cùng nội dung, cùng giới hạn 200, cùng các dòng log — chỉ thêm tính nối tiếp. Đây cũng là nghi phạm chính của vụ "mới mở app có lúc sập" (mở app = Zalo đồng bộ loạt tin = đúng cửa sổ đua này).
+2. **Nhắm đúng nhãn xem trước.** Log 1.4.46: dòng áp mờ ghi khung `{{342, 21}, {32, 14}}` — lớp mờ sống khoẻ nhưng đáp lên **nhãn giờ** ở mép phải dòng, vì vòng chọn cũ lấy "nhãn còn lại có chữ dài nhất" mà nhãn xem trước thật không thắng nổi (chữ của nó có thể nằm ở `attributedText`). Nay chọn theo cấu trúc: **trước tiên** tìm trong vùng phụ đề của `InboxListItem` (biến `_subtitleView`, hụt thì `_middleBottom` — đọc ivar phòng thủ có kiểm mã hoá), lấy nhãn rộng nhất trong vùng đó; **dự phòng hình học**: nhãn rộng nhất có bề rộng ≥ 120 ở nửa dưới của ô, loại nhãn bắt đầu trong vùng đuôi (x ≥ bề ngang ô − 70 — chỗ nhãn giờ đứng). Dòng log PHỦ MỜ nay kèm **12 ký tự đầu + lớp của nhãn đích** để đối chiếu. Cơ chế lớp mờ (tag, khung nới, hai nhịp gia cố, quyết định) giữ nguyên.
+3. **Bắt ô menu qua cử chỉ ấn giữ.** Log 1.4.46: móc `_handleMenuGesture:` gắn đủ cả ba lớp ô mà **không nổ lần nào** (cửa chết); đường quan sát viên nổ thật nhưng không mang theo ngữ cảnh ô. Nay tại điểm nổ của quan sát viên: leo từ **view của chính cử chỉ** lên ô chứa nó (một trong ba lớp ô), phân giải `cachedItem` → `threadid`/`uid`/nhóm, điền đúng các biến ngữ cảnh hàm chèn đọc, hẹn chèn +0,35/+0,9 giây như cũ — và khâu bắt chạy ở **mọi lần ấn giữ** (bản cũ bị cổng "dump một lần/phiên" chặn từ lần ấn thứ hai). Ba thân móc `_handleMenuGesture:` bỏ khâu bắt ô, chỉ còn ghi log. Đường phân giải theo vị trí thẻ ảnh giữ làm dự phòng cuối; các dòng log chèn nay ghi đủ số trung gian: khung thẻ, phần giao tốt nhất (%), `threadid` đã bắt.
 
 ## Cập nhật 1.4.46
 
