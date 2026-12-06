@@ -1,8 +1,17 @@
-# ZUS 1.4.56 (gói com.anhdang.zalounseen)
+# ZUS 1.4.57 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.57
+
+Cơ chế B tin chữ — hiện bản sao từ kho thu hồi + nhả cửa ghi cơ sở dữ liệu (anh duyệt 2026-12-07 06:50 sau chẩn đoán từ log ZUS14):
+
+- Log máy thật của 1.4.56 (ZUS14) chốt cả 3 lần thu hồi anh test (00:58:13, 00:58:35, 06:45:46) đều là tự thu hồi và đều ghi "id=không mã" ở cửa viết-lại: mã phía entity của tin tự thu hồi là mã rác, nên 1.4.56 không cất được bản sao cũng không ghi được sổ dưới mã dùng được — cửa cho gốc chạy, khâu hiển thị không có gì để hiện (0 lần "đã hiện bản sao"). Nội dung không mất: kho thu hồi đã cất sẵn các tin đó dưới mã phía item thật (khoá id:8563888873843, id:8563837134092…).
+- Điểm sửa 1 — khâu hiển thị cơ chế B tra nội dung gốc theo mã tin của chính tin đó, theo thứ tự: kho riêng của lớp viết-lại (bản sao cửa thu hồi cất) trước, hụt thì đọc thẳng kho thu hồi. Tra được từ nguồn nào cũng thay chữ trên nhãn bong bóng + gắn viên đỏ như cũ, và ghi mã vào sổ huy hiệu tin chữ ngay tại chỗ để các lượt hiển thị sau đi đường nhanh. Hàm đọc kho chỉ đọc (đúng đường đọc màn hình Kho thu hồi vẫn dùng), không sửa một dòng ghi/cất nào của kho.
+- Điểm sửa 2 — nhả cửa ghi cơ sở dữ liệu của thu hồi: UndoChatProcessor.updateDBUndoWithChatEntity:undoGlobalId:undoClientId:fromSrc:completion: ở 1.4.56 vẫn bị chặn (log ZUS14 dòng 470047-470048) nên lệnh thu hồi không ghi xuống dữ liệu của Zalo. Bản này nhả đúng cửa đó cho riêng tin chữ — phân loại media/chữ bằng đúng bộ phân loại của cửa viết-lại chạy trên entity (tham số 1, đã kiểm chứng là đối tượng theo mã hoá v56@0:8@16q24q32q40@?48; các tham số số nguyên và block hoàn tất được chuyển nguyên vẹn) — để thu hồi ghi thật vào dữ liệu Zalo. Thu hồi media ở cửa này giữ nguyên chặn; cửa MSDataCoordinator.handleRecallMessageNotification: giữ nguyên chặn.
+- Media và mọi tính năng khác — đếm ngược, làm mờ danh sách, kho thu hồi, Anonymous, cửa parser tin chữ đã nhả ở 1.4.56, khâu cất-bản-sao-rồi-gọi-gốc ở cửa viết-lại — giữ nguyên 1.4.56. Tin đến bị thu hồi theo cơ chế B vẫn chưa có bằng chứng máy thật (cả 3 lần test 1.4.56 đều là tự thu hồi); khâu tra kho dùng chung một đường cho cả hai chiều.
 
 ## Cập nhật 1.4.56
 
