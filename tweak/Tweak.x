@@ -1,4 +1,105 @@
-// ZUS 1.4.45 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.46 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+//
+// 1.4.46 — CHÈN MỤC "LÀM MỜ TIN NHẮN NÀY"
+// VÀO MENU ẤN GIỮ + GIA CỐ KHÂU VẼ (anh
+// dặn 2026-12-06 "làm luôn đi để a test 1
+// lần" — làm THẬT tính năng để anh test
+// một lần thay vì cài bản pháp chứng
+// 1.4.45 trước; thiết kế chốt 2026-12-04,
+// anh nhắc lại nguyên văn 16:59: ở bảng
+// tin bên ngoài, ấn giữ một người/group
+// -> bảng như bình thường thêm một dòng
+// "Làm mờ tin nhắn này", chọn là áp dụng
+// liền; muốn mở thì ấn giữ lại, dòng đó
+// hiện "Bỏ làm mờ tin nhắn này", chọn là
+// hết mờ liền; chỉ dòng chữ xem trước
+// mờ, tên/ảnh/giờ giữ nguyên, chạm vào
+// dòng vẫn mở đoạn chat như thường. Gửi
+// đếm ngược đã chạy thật ở 1.4.43 và bản
+// sửa chữ của Anonymous giữ nguyên từng
+// dòng): (A) CHÈN MỤC MENU — thân móc
+// _handleMenuGesture: của 1.4.45 (giữ
+// nguyên: kiểm khuôn v@:@, gọi orig, ghi
+// log) gọi thêm khâu bắt ô: giữ ô (weak)
+// + threadid/uid/nhóm qua đường
+// cachedItem, hẹn chèn ở +0.35 và +0.9
+// giây; đường quan sát viên ấn giữ
+// 1.4.44 cũng hẹn chèn cùng hàm làm dự
+// phòng — đường đó không bắt được ô thì
+// hàm chèn tự phân giải đoạn theo VỊ
+// TRÍ (ô danh sách nào trong cửa sổ
+// giao nhiều nhất với thẻ ảnh chụp dòng
+// trong ZDSOverlay). Hàm chèn: tìm
+// ZDSOverlay (bản thêm sau cùng ở tầng 1
+// của cửa sổ), thu trọn cây con, xác
+// định thẻ ảnh chụp dòng (UIImageView
+// rộng >= 300, cao 40..130) để loại cây
+// con của nó, rồi CHẤM ĐIỂM hộp chứa:
+// view có >= 2 view con "giống mục"
+// (UIControl / có cử chỉ chạm / chứa
+// UILabel chữ ngắn 1..40 ký tự), cộng
+// điểm khi các mục con xếp cột đều nhau;
+// thắng = điểm cao nhất (sâu hơn thắng
+// khi bằng điểm, nhỏ hơn thắng tiếp).
+// Gắn dòng của ZUS (UIView, tag
+// 0x5A55424D) xuống cuối hộp chứa: khung
+// theo mục mẫu (x/rộng/cao của mục con
+// đầu tiên cao >= 30, hụt thì cao 44),
+// nhãn theo cỡ chữ + màu chữ + lề trái
+// của nhãn mẫu (hụt thì 16/16), chữ theo
+// trạng thái chỉ định hiện tại của đoạn
+// ("Bỏ làm mờ tin nhắn này" / "Làm mờ
+// tin nhắn này" — đọc bằng đúng các đầu
+// vào khâu áp mờ tra); nới chiều cao
+// hộp chứa khi dòng vượt đáy hộp, và
+// nới thêm thẻ nền khi xác định được
+// ĐÚNG MỘT thẻ tổ tiên có màu nền ôm
+// hộp chứa (mơ hồ thì không nới thẻ —
+// dòng chồng lên vẫn hơn vỡ bố cục).
+// Tìm không ra hộp chứa thì ghi tóm tắt
+// điểm các ứng viên và để nguyên menu
+// gốc; bản dump ZDSOverlay +1.2 giây
+// của 1.4.45 giữ nguyên làm bản đồ dự
+// phòng. CHẠM dòng của ZUS: ghi chỉ
+// định theo ĐÚNG đường bảng ZUS — cờ
+// blurchat trong kho perChat theo
+// threadid (bật ghi @YES, tắt xoá khoá;
+// ghi kho + rung chuông Darwin + nạp
+// lại cài đặt), đoạn 1-1 có uid thì
+// gương thêm sổ uid bằng đúng nhánh 1-1
+// của ZUSListMenuSetDesignated; rồi
+// áp/gỡ mờ NGAY (leo từ ô đã bắt lên
+// UICollectionView, chạy thân áp lên
+// mọi ô đang hiện; hụt thì ngã về
+// ZUSListMenuRefreshVisible); rồi đóng
+// menu — ưu tiên bắn target/action của
+// cử chỉ chạm gắn trên chính ZDSOverlay
+// hoặc view con nền phủ >= 90% overlay
+// (đọc bằng đường bóc targets của
+// 1.4.44), không đọc được thì gỡ thẳng
+// ZDSOverlay khỏi cửa sổ; cuối cùng dọn
+// ngữ cảnh đã bắt. (B) GIA CỐ KHÂU VẼ —
+// khâu áp và quyết định mờ GIỮ NGUYÊN;
+// chỉ thêm hai nhịp gia cố ở +0.1 và
+// +0.5 giây sau mỗi lần áp (đường áp
+// THÊM lẫn đường áp GIỮ — điểm trả về
+// sớm khi lớp mờ đã tồn tại nay hẹn gia
+// cố trước khi trả về, quyết định không
+// đổi): bám ô + nhãn đã bắt ở điểm áp
+// (weak), đọc lại bounds HIỆN TẠI của
+// nhãn, đặt lại khung lớp mờ =
+// CGRectInset(bounds, -4, -2), đưa lớp
+// mờ lên trước nhất trong các view con
+// của nhãn; ghi log khung nhãn hiện tại
+// + khung lớp mờ + giá trị clipsToBounds
+// của nhãn (chỉ ghi, không đổi). Log
+// khâu vẽ + kiểm lại +0.5 giây của
+// 1.4.45 giữ nguyên. Toàn bộ pháp chứng
+// 1.4.44 + 1.4.45 (tay cầm, dump cửa sổ,
+// dump ZDSOverlay, quyết định từng ô,
+// móc log _handleMenuGesture:) giữ
+// nguyên làm bằng chứng dự phòng cho
+// vòng này.
 //
 // 1.4.45 — PHÁP CHỨNG MỜ DANH SÁCH VÒNG 2:
 // MÓC LOG _handleMenuGesture: + DUMP TRỌN
@@ -4255,7 +4356,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.45";
+    prof[@"_version"] = @"1.4.46";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -5277,7 +5378,7 @@ static int gZUSPanelRejectLog = 0;
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.45 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.46 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -6661,6 +6762,7 @@ static char kZUSCDButtonAssoc;              // F3: nút gửi thật gắn trên
 - (void)zus_sendLockUnlockTimer:(NSTimer *)t;
 - (void)zus_countdownTap:(UIButton *)sender;
 - (void)zus_listLongPressObserved:(UIGestureRecognizer *)gr;
+- (void)zus_listMenuToggleTap:(UITapGestureRecognizer *)gr;
 @end
 
 static ZUSFeatureHandler *ZUSFeatureHandlerShared(void) {
@@ -7736,6 +7838,7 @@ static void ZUSCountdownThreadChanged(void) {
 }
 
 static void ZUSListOnRowLongPress(UIGestureRecognizer *gr); // khai báo trước (định nghĩa ở khối mờ danh sách 1.4.44 bên dưới) — điểm nổ của quan sát viên ấn giữ dòng
+static void ZUSListMenuToggleTapHandler(UIGestureRecognizer *gr); // khai báo trước (định nghĩa ở khối chèn mục menu 1.4.46 bên dưới) — tay chạm của dòng "Làm mờ / Bỏ làm mờ tin nhắn này" do ZUS chèn trong menu ZDSOverlay
 
 @implementation ZUSFeatureHandler
 
@@ -7795,6 +7898,15 @@ static void ZUSListOnRowLongPress(UIGestureRecognizer *gr); // khai báo trướ
 // không sửa cử chỉ gốc của Zalo.
 - (void)zus_listLongPressObserved:(UIGestureRecognizer *)gr {
     ZUSListOnRowLongPress(gr);
+}
+
+// 1.4.46: chạm vào dòng "Làm mờ / Bỏ làm mờ
+// tin nhắn này" do ZUS chèn trong menu
+// ZDSOverlay — chuyển cho thân xử lý C (ghi
+// chỉ định theo đúng đường bảng, áp ngay
+// trên danh sách, đóng menu).
+- (void)zus_listMenuToggleTap:(UITapGestureRecognizer *)gr {
+    ZUSListMenuToggleTapHandler(gr);
 }
 
 @end
@@ -8459,6 +8571,7 @@ static void ZUSListDumpWindowAfterLongPress(UIWindow *win) {
 // thì kèm chữ đang hiện khi ngắn để đọc
 // được tên các mục menu.
 static Class gListZDSOverlayClass = Nil;
+static void ZUSListMenuInjectAttempt(void); // khai báo trước (định nghĩa ở khối chèn mục menu 1.4.46 bên dưới) — cả đường quan sát viên ấn giữ lẫn thân móc _handleMenuGesture: đều hẹn chèn vào hàm này
 static void ZUSListDumpZDSOverlay(UIWindow *win) {
     if (!win) {
         ZUSLog(@"mờ danh sách: dump ZDSOverlay — không có cửa sổ");
@@ -8550,6 +8663,20 @@ static void ZUSListOnRowLongPress(UIGestureRecognizer *gr) {
     ZUSLog(@"mờ danh sách: hẹn thêm dump ZDSOverlay sau 1.2 giây");
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         ZUSListDumpZDSOverlay(win);
+    });
+    // 1.4.46: đường dự phòng của khâu chèn mục
+    // menu — quan sát viên cũng hẹn chèn ở
+    // +0.35/+0.9 giây (phòng trường hợp móc
+    // _handleMenuGesture: không gắn được);
+    // hàm chèn tự khử trùng bằng tag và tự
+    // phân giải đoạn theo vị trí khi chưa có
+    // ô nào được bắt từ thân móc.
+    ZUSLog(@"mờ danh sách: hẹn chèn mục menu (đường quan sát viên) sau 0.35/0.9 giây");
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        ZUSListMenuInjectAttempt();
+    });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.9 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        ZUSListMenuInjectAttempt();
     });
 }
 
@@ -8645,6 +8772,8 @@ static BOOL ZUSMenuGestureShapeOK(Method m) {
     return a2[0] == '@';
 }
 
+static void ZUSListMenuGestureCapture(__unsafe_unretained id cell, __unsafe_unretained id arg); // khai báo trước (định nghĩa ở khối chèn mục menu 1.4.46 bên dưới) — khâu bắt ô của khâu chèn mục menu, ba thân móc bên dưới gọi ngay sau khâu ghi log 1.4.45
+
 static int gListMenuGestureFireCount = 0;
 static void ZUSListMenuGestureLog(__unsafe_unretained id cell, __unsafe_unretained id arg) {
     if (gListMenuGestureFireCount >= 4) return;
@@ -8665,16 +8794,19 @@ static void (*gListMenuGestureOrig1)(id, SEL, id) = NULL;
 static void ZUSListMenuGestureHook1(id rcv, SEL _cmd, id arg) {
     if (gListMenuGestureOrig1) gListMenuGestureOrig1(rcv, _cmd, arg);
     ZUSListMenuGestureLog(rcv, arg);
+    ZUSListMenuGestureCapture(rcv, arg);
 }
 static void (*gListMenuGestureOrig2)(id, SEL, id) = NULL;
 static void ZUSListMenuGestureHook2(id rcv, SEL _cmd, id arg) {
     if (gListMenuGestureOrig2) gListMenuGestureOrig2(rcv, _cmd, arg);
     ZUSListMenuGestureLog(rcv, arg);
+    ZUSListMenuGestureCapture(rcv, arg);
 }
 static void (*gListMenuGestureOrig3)(id, SEL, id) = NULL;
 static void ZUSListMenuGestureHook3(id rcv, SEL _cmd, id arg) {
     if (gListMenuGestureOrig3) gListMenuGestureOrig3(rcv, _cmd, arg);
     ZUSListMenuGestureLog(rcv, arg);
+    ZUSListMenuGestureCapture(rcv, arg);
 }
 
 static BOOL gListMenuGestureProbeInstalled = NO;
@@ -8713,6 +8845,492 @@ static void ZUSInstallMenuGestureProbe(void) {
         if (idx >= 3) break;
         ZUSInstallMenuGestureProbeForClass(cn, imps[idx], slots[idx]);
         idx++;
+    }
+}
+
+// ----- 1.4.46 (A): CHÈN MỤC "LÀM MỜ / BỎ LÀM
+// MỜ TIN NHẮN NÀY" VÀO MENU ZDSOverlay -----
+// Thân móc _handleMenuGesture: ở trên gọi
+// thêm khâu BẮT Ô (giữ ô weak + mã đoạn qua
+// cachedItem) rồi hẹn hàm CHÈN ở +0.35/+0.9
+// giây; đường quan sát viên ấn giữ (1.4.44)
+// cũng hẹn vào cùng hàm chèn làm dự phòng.
+// Hàm chèn chấm điểm hộp chứa mục trong cây
+// con của ZDSOverlay và gắn dòng của ZUS
+// (tag 0x5A55424D) xuống cuối hộp; chạm
+// dòng đó thì ghi chỉ định theo đúng đường
+// bảng, áp/gỡ mờ ngay, rồi đóng menu. Mọi
+// bước đều ghi log; không tìm được hộp chứa
+// thì để nguyên menu gốc của Zalo.
+static void ZUSListBlurLayoutApply(__unsafe_unretained id rcv); // khai báo trước — thân áp mờ nằm ngay bên dưới khối này, tay chạm dùng để áp lại các ô đang hiện
+static BOOL ZUSListModelIsGroup(__unsafe_unretained id model, NSInteger *rawOut); // khai báo trước (định nghĩa ở khối menu cũ bên dưới)
+static void ZUSListMenuSetDesignated(NSString *cid, BOOL group, BOOL on); // khai báo trước (định nghĩa ở khối menu cũ bên dưới) — nhánh gương sổ uid cho đoạn 1-1
+static void ZUSListMenuRefreshVisible(void); // khai báo trước (định nghĩa ở khối menu cũ bên dưới) — đường làm mới dự phòng khi không leo được tới UICollectionView
+
+static __weak UIView *gListMenuCapCell = nil;
+static NSString *gListMenuCapThreadID = nil;
+static NSString *gListMenuCapUID = nil;
+static BOOL gListMenuCapGroup = NO;
+static BOOL gListMenuInjectOK = NO;
+
+// Trạng thái chỉ định của một dòng theo ĐÚNG
+// các đầu vào khâu áp mờ tra (cờ blurchat
+// theo threadid, cờ blurchat theo uid, sổ
+// uid) — nhãn của mục menu và quyết định
+// bật/tắt khi chạm cùng đọc ở đây để không
+// lệch nhau.
+static BOOL ZUSListRowDesignated(NSString *tid, NSString *uid) {
+    if (tid.length && ZUSPerChatBool(tid, @"blurchat")) return YES;
+    if (uid.length && ZUSPerChatBool(uid, @"blurchat")) return YES;
+    if (uid.length && [gBlurUidSet containsObject:uid]) return YES;
+    return NO;
+}
+
+// KHÂU BẮT Ô: chạy trong thân móc ngay sau
+// khâu ghi log 1.4.45 (orig đã chạy xong,
+// menu đang được Zalo dựng). Chỉ bắt khi cử
+// chỉ ở trạng thái Began/Changed — các nhịp
+// kết thúc/huỷ không mở menu mới. Trích mã
+// đoạn qua đường cachedItem sẵn có; không
+// trích được thì ghi rõ và bỏ qua.
+static void ZUSListMenuGestureCapture(__unsafe_unretained id cell, __unsafe_unretained id arg) {
+    @try {
+        if (![cell isKindOfClass:[UIView class]]) return;
+        if ([arg isKindOfClass:[UIGestureRecognizer class]]) {
+            UIGestureRecognizerState st = ((UIGestureRecognizer *)arg).state;
+            if (st != UIGestureRecognizerStateBegan && st != UIGestureRecognizerStateChanged) return;
+        }
+        id model = ZUSListModelOfCell(cell);
+        NSString *tid = ZUSListThreadIDOfModel(model);
+        if (!tid.length) {
+            ZUSLog(@"mờ danh sách: chèn mục menu — _handleMenuGesture: nổ nhưng không trích được threadid của ô, bỏ qua lần này");
+            return;
+        }
+        gListMenuCapCell = (UIView *)cell;
+        gListMenuCapThreadID = tid;
+        gListMenuCapUID = ZUSListUidOfModel(model);
+        NSInteger raw = -1;
+        gListMenuCapGroup = ZUSListModelIsGroup(model, &raw);
+        gListMenuInjectOK = NO;
+        ZUSLog(@"mờ danh sách: chèn mục menu — đã bắt ô (threadid=%@, uid=%@, nhóm=%d), hẹn chèn sau 0.35/0.9 giây",
+               tid, gListMenuCapUID.length ? gListMenuCapUID : @"(chưa rõ)", (int)gListMenuCapGroup);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            ZUSListMenuInjectAttempt();
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.9 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            ZUSListMenuInjectAttempt();
+        });
+    } @catch (NSException *e) {
+        ZUSLog(@"mờ danh sách: chèn mục menu — bắt ô lỗi (%@)", e.name);
+    }
+}
+
+// Tìm ZDSOverlay (bản thêm SAU CÙNG) trong
+// các view tầng 1 của cửa sổ — cùng đường
+// tra của bản dump ZDSOverlay 1.4.45.
+static UIView *ZUSListFindZDSOverlay(UIWindow *win) {
+    if (!win) return nil;
+    if (!gListZDSOverlayClass) gListZDSOverlayClass = NSClassFromString(@"ZDSOverlay");
+    if (!gListZDSOverlayClass) return nil;
+    UIView *found = nil;
+    for (UIView *s in win.subviews) if ([s isKindOfClass:gListZDSOverlayClass]) found = s;
+    return found;
+}
+
+// Thu toàn bộ cây con của root (gồm chính
+// root) vào hai mảng song song view/độ sâu —
+// ngăn xếp tường minh, mảng giữ tham chiếu
+// trước khi làm việc (khuôn các bản dump).
+static void ZUSListCollectViews(UIView *root, NSUInteger cap, NSMutableArray *views, NSMutableArray *depths) {
+    NSMutableArray *stack = [NSMutableArray arrayWithObject:root];
+    NSMutableArray *dstack = [NSMutableArray arrayWithObject:@0];
+    while (stack.count && views.count < cap) {
+        UIView *cur = stack.lastObject;
+        [stack removeLastObject];
+        NSNumber *dep = dstack.lastObject;
+        [dstack removeLastObject];
+        [views addObject:cur];
+        [depths addObject:dep];
+        NSArray *subs = cur.subviews;
+        for (NSInteger i = (NSInteger)subs.count - 1; i >= 0; i--) {
+            [stack addObject:subs[i]];
+            [dstack addObject:@([dep intValue] + 1)];
+        }
+    }
+}
+
+// View có chứa (trong cây con của chính nó,
+// duyệt tối đa 60 view) một UILabel mang chữ
+// ngắn 1..40 ký tự không — dấu hiệu của một
+// mục menu có chữ.
+static BOOL ZUSListViewHasShortLabel(UIView *v) {
+    NSMutableArray *stack = [NSMutableArray arrayWithObject:v];
+    int n = 0;
+    while (stack.count && n < 60) {
+        UIView *cur = stack.lastObject;
+        [stack removeLastObject];
+        n++;
+        if ([cur isKindOfClass:[UILabel class]]) {
+            NSString *t = ((UILabel *)cur).text;
+            if (t.length >= 1 && t.length <= 40) return YES;
+        }
+        for (UIView *s in cur.subviews) [stack addObject:s];
+    }
+    return NO;
+}
+
+// Một view con "giống mục menu": là
+// UIControl, hoặc mang cử chỉ chạm, hoặc
+// chứa nhãn chữ ngắn.
+static BOOL ZUSListItemLike(UIView *v) {
+    if ([v isKindOfClass:[UIControl class]]) return YES;
+    for (UIGestureRecognizer *g in v.gestureRecognizers)
+        if ([g isKindOfClass:[UITapGestureRecognizer class]]) return YES;
+    return ZUSListViewHasShortLabel(v);
+}
+
+// HÀM CHÈN: một nhịp chèn (hẹn ở +0.35 và
+// +0.9 giây từ cả hai đường bắt; nhịp sau
+// thành công thừa thì tự thôi nhờ cờ + tag).
+// Chưa thấy overlay thì bỏ qua nhịp này
+// (menu chưa dựng xong hoặc đã đóng). Đã
+// có dòng của ZUS (tag 0x5A55424D) trong
+// overlay thì coi như xong.
+static void ZUSListMenuInjectAttempt(void) {
+    if (gListMenuInjectOK) return;
+    @try {
+        UIWindow *win = gListMenuCapCell ? gListMenuCapCell.window : ZUSKeyWindow();
+        UIView *overlay = ZUSListFindZDSOverlay(win);
+        if (!overlay) {
+            ZUSLog(@"mờ danh sách: chèn mục menu — chưa thấy ZDSOverlay trên cửa sổ, bỏ qua nhịp này");
+            return;
+        }
+        if ([overlay viewWithTag:0x5A55424D]) {
+            gListMenuInjectOK = YES;
+            ZUSLog(@"mờ danh sách: chèn mục menu — mục của ZUS đã có sẵn trong menu, thôi");
+            return;
+        }
+        // Thu trọn cây con của overlay.
+        NSMutableArray *views = [NSMutableArray array];
+        NSMutableArray *depths = [NSMutableArray array];
+        ZUSListCollectViews(overlay, 400, views, depths);
+        // Thẻ ảnh chụp dòng: UIImageView rộng
+        // gần hết bề ngang (mẫu 366x72 của
+        // 1.4.44) — cây con của nó bị loại
+        // khỏi khâu chấm điểm hộp chứa.
+        UIView *card = nil;
+        for (UIView *v in views) {
+            if (![v isKindOfClass:[UIImageView class]]) continue;
+            CGRect wf = CGRectZero;
+            @try { wf = [v convertRect:v.bounds toView:nil]; } @catch (NSException *e) {}
+            if (wf.size.width >= 300 && wf.size.height >= 40 && wf.size.height <= 130) { card = v; break; }
+        }
+        NSMutableSet *cardSet = [NSMutableSet set];
+        if (card) {
+            NSMutableArray *st = [NSMutableArray arrayWithObject:card];
+            while (st.count) {
+                UIView *c = st.lastObject;
+                [st removeLastObject];
+                [cardSet addObject:c];
+                for (UIView *s in c.subviews) [st addObject:s];
+            }
+        }
+        // Đoạn đích: ưu tiên ô đã bắt ở thân
+        // móc; chưa có thì phân giải theo VỊ
+        // TRÍ — ô danh sách nào trong cửa sổ
+        // giao nhiều nhất với khung thẻ ảnh
+        // (chỉ nhận khi phần giao >= 25% diện
+        // tích thẻ).
+        NSString *tid = gListMenuCapThreadID;
+        NSString *uid = gListMenuCapUID;
+        BOOL group = gListMenuCapGroup;
+        if (!tid.length && card && win) {
+            CGRect cardW = CGRectZero;
+            @try { cardW = [card convertRect:card.bounds toView:nil]; } @catch (NSException *e) {}
+            NSMutableArray *wviews = [NSMutableArray array];
+            NSMutableArray *wdepths = [NSMutableArray array];
+            ZUSListCollectViews(win, 600, wviews, wdepths);
+            UIView *bestCell = nil;
+            CGFloat bestInter = 0;
+            for (UIView *v in wviews) {
+                BOOL isCell = NO;
+                for (NSString *cn in @[@"UXInboxMessageCell", @"UXInboxAvatarGroupMessageCell", @"UXInboxZinstantCell"]) {
+                    Class c = NSClassFromString(cn);
+                    if (c && [v isKindOfClass:c]) { isCell = YES; break; }
+                }
+                if (!isCell) continue;
+                CGRect vf = CGRectZero;
+                @try { vf = [v convertRect:v.bounds toView:nil]; } @catch (NSException *e) {}
+                CGRect inter = CGRectIntersection(vf, cardW);
+                if (CGRectIsNull(inter)) continue;
+                CGFloat area = inter.size.width * inter.size.height;
+                if (area > bestInter) { bestInter = area; bestCell = v; }
+            }
+            if (bestCell && bestInter >= 0.25 * cardW.size.width * cardW.size.height) {
+                id model = ZUSListModelOfCell(bestCell);
+                NSString *pt = ZUSListThreadIDOfModel(model);
+                if (pt.length) {
+                    tid = pt;
+                    uid = ZUSListUidOfModel(model);
+                    NSInteger raw = -1;
+                    group = ZUSListModelIsGroup(model, &raw);
+                    gListMenuCapCell = bestCell;
+                    gListMenuCapThreadID = tid;
+                    gListMenuCapUID = uid;
+                    gListMenuCapGroup = group;
+                    ZUSLog(@"mờ danh sách: chèn mục menu — phân giải theo vị trí trúng ô %@, threadid=%@", NSStringFromClass([bestCell class]), tid);
+                }
+            }
+        }
+        if (!tid.length) {
+            ZUSLog(@"mờ danh sách: chèn mục menu — chưa rõ đoạn đích (không bắt được ô, vị trí cũng không trúng), dừng, menu gốc giữ nguyên");
+            return;
+        }
+        // CHẤM ĐIỂM hộp chứa: view (không phải
+        // overlay, không thuộc cây thẻ ảnh) có
+        // >= 2 view con "giống mục"; cộng 2
+        // điểm khi các mục con xếp cột đều
+        // nhau (bề rộng lệch <= 25%, x lệch <=
+        // 10pt). Thắng: điểm cao nhất, bằng
+        // điểm thì sâu hơn thắng, rồi nhỏ hơn
+        // thắng.
+        UIView *bestBox = nil;
+        NSArray *bestItems = nil;
+        int bestScore = -1, bestDepth = -1;
+        CGFloat bestArea = 1e18;
+        NSMutableArray *scoreSummary = [NSMutableArray array];
+        for (NSUInteger vi = 0; vi < views.count; vi++) {
+            UIView *v = views[vi];
+            if (v == overlay || [cardSet containsObject:v]) continue;
+            NSMutableArray *items = [NSMutableArray array];
+            for (UIView *c in v.subviews) {
+                if ([cardSet containsObject:c]) continue;
+                if (ZUSListItemLike(c)) [items addObject:c];
+            }
+            if (!items.count) continue;
+            int score = (int)items.count;
+            if (items.count >= 2) {
+                CGFloat minW = 1e18, maxW = 0, minX = 1e18, maxX = -1e18;
+                for (UIView *c in items) {
+                    minW = MIN(minW, c.frame.size.width);
+                    maxW = MAX(maxW, c.frame.size.width);
+                    minX = MIN(minX, c.frame.origin.x);
+                    maxX = MAX(maxX, c.frame.origin.x);
+                }
+                if (minW > 0 && maxW / minW <= 1.25 && (maxX - minX) <= 10) score += 2;
+            }
+            [scoreSummary addObject:[NSString stringWithFormat:@"%@=%d", NSStringFromClass([v class]), score]];
+            if (items.count < 2) continue;
+            int dep = [depths[vi] intValue];
+            CGFloat area = v.bounds.size.width * v.bounds.size.height;
+            if (score > bestScore || (score == bestScore && dep > bestDepth) || (score == bestScore && dep == bestDepth && area < bestArea)) {
+                bestScore = score; bestDepth = dep; bestArea = area; bestBox = v; bestItems = items;
+            }
+        }
+        if (!bestBox) {
+            ZUSLog(@"mờ danh sách: chèn mục menu — không tìm được hộp chứa đạt chuẩn; tóm tắt điểm các ứng viên: %@",
+                   scoreSummary.count ? [scoreSummary componentsJoinedByString:@", "] : @"(không ứng viên nào)");
+            return;
+        }
+        // Mục mẫu: mục con đầu tiên cao >= 30
+        // (hụt thì mục con đầu tiên) — lấy
+        // x/rộng/cao của nó; nhãn mẫu trong
+        // cây con của mục mẫu cho cỡ chữ, màu
+        // chữ và lề trái.
+        UIView *sample = nil;
+        for (UIView *c in bestItems) if (c.frame.size.height >= 30) { sample = c; break; }
+        if (!sample) sample = bestItems.firstObject;
+        CGFloat fontSize = 16, padL = 16;
+        UIColor *textColor = nil;
+        if (sample) {
+            NSMutableArray *st = [NSMutableArray arrayWithObject:sample];
+            int n = 0;
+            while (st.count && n < 60) {
+                UIView *c = st.lastObject;
+                [st removeLastObject];
+                n++;
+                if ([c isKindOfClass:[UILabel class]] && ((UILabel *)c).text.length) {
+                    UILabel *lb = (UILabel *)c;
+                    if (lb.font.pointSize > 0) fontSize = lb.font.pointSize;
+                    textColor = lb.textColor;
+                    @try {
+                        CGFloat x = [lb convertRect:lb.bounds toView:sample].origin.x;
+                        if (x >= 0 && x <= 60) padL = x;
+                    } @catch (NSException *e) {}
+                    break;
+                }
+                for (UIView *s in c.subviews) [st addObject:s];
+            }
+        }
+        CGFloat itemH = sample ? sample.frame.size.height : 44;
+        if (itemH < 30 || itemH > 90) itemH = 44;
+        CGFloat itemW = sample ? sample.frame.size.width : bestBox.bounds.size.width;
+        if (itemW <= 0) itemW = bestBox.bounds.size.width;
+        CGFloat itemX = sample ? sample.frame.origin.x : 0;
+        CGFloat y = 0;
+        for (UIView *c in bestItems) y = MAX(y, CGRectGetMaxY(c.frame));
+        // Thẻ nền ứng viên: các tổ tiên của
+        // hộp chứa (trong overlay) có màu nền
+        // và ôm trọn khung hộp chứa HIỆN TẠI
+        // — đếm trước khi nới hộp.
+        NSMutableArray *cards = [NSMutableArray array];
+        for (UIView *p = bestBox.superview; p && p != overlay; p = p.superview) {
+            if (!p.backgroundColor) continue;
+            CGRect inP = CGRectZero;
+            @try { inP = [bestBox convertRect:bestBox.bounds toView:p]; } @catch (NSException *e) {}
+            if (CGRectContainsRect(p.bounds, inP)) [cards addObject:p];
+        }
+        // Dựng dòng của ZUS và gắn xuống cuối
+        // hộp chứa; chữ theo trạng thái chỉ
+        // định hiện tại của đoạn.
+        BOOL desig = ZUSListRowDesignated(tid, uid);
+        UIView *row = [[UIView alloc] initWithFrame:CGRectMake(itemX, y, itemW, itemH)];
+        row.tag = 0x5A55424D;
+        row.accessibilityIdentifier = tid;
+        if (sample.backgroundColor) row.backgroundColor = sample.backgroundColor;
+        row.userInteractionEnabled = YES;
+        UILabel *lb = [[UILabel alloc] initWithFrame:CGRectMake(padL, 0, MAX(10, itemW - padL - 8), itemH)];
+        lb.text = desig ? @"Bỏ làm mờ tin nhắn này" : @"Làm mờ tin nhắn này";
+        lb.font = [UIFont systemFontOfSize:fontSize];
+        if (textColor) lb.textColor = textColor;
+        [row addSubview:lb];
+        UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:ZUSFeatureHandlerShared() action:@selector(zus_listMenuToggleTap:)];
+        [row addGestureRecognizer:tap];
+        [bestBox addSubview:row];
+        // Nới hộp chứa khi dòng vượt đáy hộp
+        // (để dòng còn nằm trong khung hộp mà
+        // bấm được); nới thẻ nền khi có ĐÚNG
+        // MỘT ứng viên — mơ hồ thì không nới
+        // thẻ nào và ghi rõ lựa chọn.
+        if (CGRectGetMaxY(row.frame) > bestBox.bounds.size.height) {
+            CGRect bf = bestBox.frame;
+            bf.size.height = CGRectGetMaxY(row.frame);
+            bestBox.frame = bf;
+        }
+        NSString *growNote = @"không nới thẻ (không có thẻ nền ôm hộp)";
+        if (cards.count == 1) {
+            UIView *cardV = cards.firstObject;
+            CGRect cf = cardV.frame;
+            cf.size.height += itemH;
+            cardV.frame = cf;
+            growNote = [NSString stringWithFormat:@"đã nới thẻ %@ thêm %.0fpt", NSStringFromClass([cardV class]), itemH];
+        } else if (cards.count > 1) {
+            growNote = [NSString stringWithFormat:@"không nới thẻ (%lu thẻ nền ứng viên — mơ hồ)", (unsigned long)cards.count];
+        }
+        gListMenuInjectOK = YES;
+        ZUSLog(@"mờ danh sách: chèn mục menu — overlay=%@, hộp chứa=%@, số mục sẵn có=%lu, khung mục của mình=%@, chữ='%@', %@",
+               NSStringFromClass([overlay class]), NSStringFromClass([bestBox class]),
+               (unsigned long)bestItems.count, NSStringFromCGRect(row.frame), lb.text, growNote);
+    } @catch (NSException *e) {
+        ZUSLog(@"mờ danh sách: chèn mục menu — lỗi (%@), menu gốc giữ nguyên", e.name);
+    }
+}
+
+// ĐÓNG MENU ZDS: ưu tiên bắn target/action
+// của cử chỉ chạm gắn trên chính ZDSOverlay
+// hoặc trên view con nền (view con trực tiếp
+// phủ >= 90% diện tích overlay) — đọc bằng
+// đúng đường bóc targets của pháp chứng
+// 1.4.44; không đường nào đọc được thì gỡ
+// thẳng overlay khỏi cửa sổ. Đường nào cũng
+// ghi log.
+static void ZUSListMenuDismiss(UIWindow *win) {
+    UIView *overlay = ZUSListFindZDSOverlay(win);
+    if (!overlay) {
+        ZUSLog(@"mờ danh sách: đóng menu — ZDSOverlay đã biến mất, không cần đóng");
+        return;
+    }
+    NSMutableArray *hosts = [NSMutableArray arrayWithObject:overlay];
+    for (UIView *s in overlay.subviews) {
+        if (s.bounds.size.width * s.bounds.size.height >= 0.9 * overlay.bounds.size.width * overlay.bounds.size.height)
+            [hosts addObject:s];
+    }
+    for (UIView *host in hosts) {
+        for (UIGestureRecognizer *gr in host.gestureRecognizers) {
+            if (![gr isKindOfClass:[UITapGestureRecognizer class]]) continue;
+            NSArray *wraps = nil;
+            @try { wraps = [gr valueForKey:@"targets"]; } @catch (NSException *e) {}
+            if (![wraps isKindOfClass:[NSArray class]]) continue;
+            for (id w in wraps) {
+                id tgt = nil;
+                SEL act = NULL;
+                if (!ZUSListWrapperTargetAction(w, &tgt, &act) || !tgt || !act) continue;
+                @try {
+                    ((void (*)(id, SEL, id))objc_msgSend)(tgt, act, gr);
+                    ZUSLog(@"mờ danh sách: đóng menu — đã bắn %@ -> %@ của cử chỉ chạm nền", NSStringFromClass([tgt class]), NSStringFromSelector(act));
+                    return;
+                } @catch (NSException *e) {}
+            }
+        }
+    }
+    [overlay removeFromSuperview];
+    ZUSLog(@"mờ danh sách: đóng menu — không có cử chỉ chạm nền đọc được, gỡ thẳng ZDSOverlay khỏi cửa sổ");
+}
+
+// TAY CHẠM của dòng menu do ZUS chèn: (i)
+// ghi chỉ định theo đúng đường bảng ZUS;
+// (ii) áp/gỡ mờ ngay trên các ô đang hiện;
+// (iii) đóng menu và dọn ngữ cảnh đã bắt.
+static void ZUSListMenuToggleTapHandler(UIGestureRecognizer *gr) {
+    @try {
+        UIView *row = gr.view;
+        NSString *tid = row.accessibilityIdentifier.length ? row.accessibilityIdentifier : gListMenuCapThreadID;
+        NSString *uid = gListMenuCapUID;
+        BOOL group = gListMenuCapGroup;
+        if (!tid.length) {
+            ZUSLog(@"mờ danh sách: chạm mục menu — không rõ đoạn, bỏ qua");
+            return;
+        }
+        if (![tid isEqualToString:gListMenuCapThreadID]) { uid = nil; group = NO; }
+        BOOL was = ZUSListRowDesignated(tid, uid);
+        BOOL on = !was;
+        // (i) Ghi chỉ định — đúng đường bảng:
+        // cờ blurchat theo đoạn trong kho
+        // perChat (bật ghi @YES, tắt xoá
+        // khoá), ghi kho + rung chuông Darwin
+        // + nạp lại cài đặt; đoạn 1-1 có uid
+        // thì gương thêm sổ uid bằng đúng
+        // nhánh 1-1 của
+        // ZUSListMenuSetDesignated.
+        NSMutableDictionary *per = [gPerChat mutableCopy] ?: [NSMutableDictionary dictionary];
+        NSMutableDictionary *entry = [per[tid] mutableCopy] ?: [NSMutableDictionary dictionary];
+        if (on) entry[@"blurchat"] = @YES;
+        else [entry removeObjectForKey:@"blurchat"];
+        if (entry.count) per[tid] = entry;
+        else [per removeObjectForKey:tid];
+        ZUSWriteSharedValue(ZUS_KEY_PERCHAT, per);
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), ZUS_NOTIFY, NULL, NULL, true);
+        ZUSLoadPrefs();
+        if (!group && uid.length && ![uid isEqualToString:tid]) ZUSListMenuSetDesignated(uid, NO, on);
+        ZUSLog(@"mờ danh sách: đã %@ đoạn %@ — áp ngay trên danh sách", on ? @"chỉ định mờ" : @"bỏ mờ", tid);
+        // (ii) Áp/gỡ mờ NGAY: leo từ ô đã bắt
+        // lên UICollectionView chứa nó, chạy
+        // thân áp lên mọi ô đang hiện (ô đã
+        // bắt chạy trước); leo hụt thì ngã về
+        // đường làm mới sẵn có.
+        BOOL refreshed = NO;
+        UIView *cell = gListMenuCapCell;
+        if (cell) {
+            ZUSListBlurLayoutApply(cell);
+            for (UIView *p = cell.superview; p; p = p.superview) {
+                if ([p isKindOfClass:[UICollectionView class]]) {
+                    for (UIView *vc in ((UICollectionView *)p).visibleCells) ZUSListBlurLayoutApply(vc);
+                    refreshed = YES;
+                    break;
+                }
+            }
+        }
+        if (!refreshed) ZUSListMenuRefreshVisible();
+        // (iii) Đóng menu + dọn ngữ cảnh.
+        UIWindow *win = row.window ?: (gListMenuCapCell ? gListMenuCapCell.window : ZUSKeyWindow());
+        ZUSListMenuDismiss(win);
+        gListMenuCapCell = nil;
+        gListMenuCapThreadID = nil;
+        gListMenuCapUID = nil;
+        gListMenuCapGroup = NO;
+        gListMenuInjectOK = NO;
+    } @catch (NSException *e) {
+        ZUSLog(@"mờ danh sách: chạm mục menu — lỗi (%@)", e.name);
     }
 }
 
@@ -8758,6 +9376,79 @@ static void ZUSListLogApplyStep(UIView *cell, UILabel *preview, UIVisualEffectVi
                still ? 1 : 0,
                still ? NSStringFromCGRect(still.frame) : @"(không)",
                still.superview ? NSStringFromClass([still.superview class]) : @"(không)");
+    });
+}
+
+// ----- 1.4.46 (B): GIA CỐ KHÂU VẼ — khâu áp
+// bên dưới giữ nguyên từng dòng, chỉ THÊM
+// hai nhịp gia cố sau mỗi lần áp (đường áp
+// THÊM lẫn đường áp GIỮ): khâu áp gắn lớp
+// mờ theo bounds của nhãn TẠI LÚC áp — nhãn
+// lúc đó có thể chưa có khung cuối (bounds
+// {0,0} hoặc khung cũ) nên lớp mờ sinh ra
+// sai khung, và điểm áp trả về sớm khi lớp
+// mờ đã tồn tại khiến nó nằm im mãi. Hai
+// nhịp ở +0.1 và +0.5 giây trên hàng chờ
+// chính bám đúng ô + nhãn đã bắt ở điểm áp
+// (giữ weak — phân giải lại theo ô không
+// khả thi vì khâu chọn nhãn cần cả mô hình
+// của ô), đọc lại bounds HIỆN TẠI của
+// nhãn, đặt lại khung lớp mờ =
+// CGRectInset(bounds, -4, -2) và đưa lớp
+// mờ lên TRƯỚC NHẤT trong các view con của
+// nhãn. Giá trị clipsToBounds của nhãn chỉ
+// được GHI LOG, không hề đổi.
+static int gListReinforceLog = 0;
+static void ZUSListReinforcePass(__weak UIView *cell, __weak UILabel *preview, NSString *threadid) {
+    UIView *sCell = cell;
+    UILabel *sPrev = preview;
+    if (!sCell || !sPrev) return;
+    @try {
+        UIView *ov = [sPrev viewWithTag:0x5A55424C];
+        if (!ov) ov = [sCell viewWithTag:0x5A55424C];
+        if (!ov) {
+            if (gListReinforceLog < 6) {
+                gListReinforceLog++;
+                ZUSLog(@"mờ danh sách: gia cố vẽ — threadid=%@, lớp mờ ĐÃ MẤT (không còn trong nhãn lẫn ô)", threadid.length ? threadid : @"(chưa rõ)");
+            }
+            return;
+        }
+        BOOL inLabel = (ov.superview == sPrev);
+        if (inLabel) {
+            ov.frame = CGRectInset(sPrev.bounds, -4, -2);
+            [sPrev bringSubviewToFront:ov];
+        }
+        if (gListReinforceLog < 6) {
+            gListReinforceLog++;
+            ZUSLog(@"mờ danh sách: gia cố vẽ — threadid=%@, khung nhãn hiện tại %@, khung lớp mờ %@, clipsToBounds của nhãn=%d, lớp mờ nằm trong nhãn=%d",
+                   threadid.length ? threadid : @"(chưa rõ)",
+                   NSStringFromCGRect(sPrev.bounds),
+                   NSStringFromCGRect(ov.frame),
+                   (int)sPrev.clipsToBounds, (int)inLabel);
+        }
+    } @catch (NSException *e) {}
+}
+
+static void ZUSListScheduleReinforce(UIView *cell, UILabel *preview, NSString *threadid, BOOL fromKeep) {
+    if (!cell || !preview) return;
+    static NSTimeInterval gListReinforceLastKeep = 0;
+    if (fromKeep) {
+        // Đường áp GIỮ nổ ở mọi lần xếp bố
+        // cục của ô đã chỉ định — cách nhau
+        // tối thiểu 1 giây mới hẹn thêm, kẻo
+        // lướt danh sách sinh lũ nhịp hẹn.
+        NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+        if (now - gListReinforceLastKeep < 1.0) return;
+        gListReinforceLastKeep = now;
+    }
+    __weak UIView *wCell = cell;
+    __weak UILabel *wPrev = preview;
+    NSString *tid = threadid.length ? threadid : @"";
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        ZUSListReinforcePass(wCell, wPrev, tid);
+    });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        ZUSListReinforcePass(wCell, wPrev, tid);
     });
 }
 
@@ -8815,7 +9506,19 @@ static void ZUSListBlurLayoutApply(__unsafe_unretained id rcv) {
             }
             return;
         }
-        if ([cell viewWithTag:0x5A55424C]) return;
+        // 1.4.46 (B): lớp mờ đã có sẵn (đường
+        // áp GIỮ) — quyết định giữ nguyên y
+        // hệt, chỉ hẹn thêm hai nhịp gia cố
+        // khung cho lớp mờ đang nằm trong
+        // nhãn xem trước (chính superview của
+        // nó) trước khi trả về, phòng khi nó
+        // sinh ra lúc nhãn chưa có khung cuối.
+        UIView *keptOv = [cell viewWithTag:0x5A55424C];
+        if (keptOv) {
+            if ([keptOv.superview isKindOfClass:[UILabel class]])
+                ZUSListScheduleReinforce(cell, (UILabel *)keptOv.superview, threadid, YES);
+            return;
+        }
         // Nhãn tên: nhãn có chữ trùng tên mô hình; chưa có tên
         // thì lấy nhãn nằm cao nhất. Nhãn xem trước: nhãn còn
         // lại có chữ dài nhất, không nằm trong view avatar.
@@ -8878,6 +9581,12 @@ static void ZUSListBlurLayoutApply(__unsafe_unretained id rcv) {
         // thật vừa gắn, hẹn kiểm lại sau 0.5 giây (chỉ
         // ghi log; khâu áp mờ không đổi một dòng).
         ZUSListLogApplyStep(cell, preview, ov, threadid, uid);
+        // 1.4.46 (B): hẹn hai nhịp gia cố khung
+        // cho lớp mờ vừa gắn — đọc lại bounds
+        // hiện tại của nhãn ở +0.1/+0.5 giây
+        // rồi đặt lại khung + đưa lên trước
+        // nhất trong nhãn.
+        ZUSListScheduleReinforce(cell, preview, threadid, NO);
     } @catch (NSException *e) {}
 }
 
@@ -12372,7 +13081,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.45 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.46 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];
