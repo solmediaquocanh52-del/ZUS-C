@@ -1,8 +1,14 @@
-# ZUS 1.4.50 (gói com.anhdang.zalounseen)
+# ZUS 1.4.51 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.51
+
+Bản TẮT GHI CHÚ THU HỒI + PHÁP CHỨNG TÍN HIỆU THU HỒI THẬT + SĂN KHUNG BONG BÓNG, theo hướng anh duyệt 2026-12-06 20:09 (làm mờ danh sách giữ nguyên đúng bộ code từng dòng, chặn thu hồi giữ nguyên, logic 45 cửa chặn không đổi một dòng). Log máy thật 1.4.50 (phiên 20:02:19) chốt hai lỗi của ghi chú: (1) **tín hiệu đánh dấu sai** — cửa `updateUndoWithParser:` chạy qua **mọi** tin mỗi lần nạp/đồng bộ đoạn chat (cả phiên 124 lần chặn; đúng giây mở chat có 16 lần chặn và 12 tin bị đánh dấu) nên "một lần chặn" không phân biệt được thu hồi thật, tin thường cũng bị đánh dấu; (2) **ghi chú lệch vị trí** — neo ở dải trên của `contentView` (x = 12) vì mã không có tay nắm view bong bóng, tin đi (bong bóng nằm bên phải) là sai hẳn phía. Phần **chặn + giữ nguyên bong bóng thì chạy đúng** (không tin nào bị mất) và được giữ nguyên ở bản này.
+
+Ba phần việc: (a) **Tắt ghi chú** — gỡ lời gọi đánh dấu trong `ZUSNoteBlocked` (hàm trở về nguyên dạng 1.4.49, quyết định chặn không đổi một dòng), không lắp móc ghi chú nữa, lần chạy đầu của 1.4.51 **xoá sạch tập bền `recalledKept`** trong kho prefs, và gỡ bỏ toàn bộ helper đánh dấu/gắn của 1.4.50 (chỉ giữ khoá tập cho khâu xoá và chuỗi trích mã tin cho pháp chứng dùng lại). (b) **Pháp chứng tín hiệu thu hồi (chỉ ghi log)** — tại đúng điểm chặn `updateUndoWithParser:` (nơi cả item lẫn parser đều có mặt và tham số parser đã được kiểm chứng từ 1.4.24), 40 lần chặn đầu mỗi phiên in dấu vân tay: lớp item, mã tin (đúng chuỗi trích của khâu cất kho), lớp parser và giá trị các trường ứng viên (tên chứa undo/recall/revoke/delete/state/status/type/action/msgType) đọc phòng thủ từ cả item lẫn parser; kèm rà soát một lần mỗi phiên mọi hàm chứa recall/undo/revoke trên các lớp dữ liệu chat đã biết (bảng trắng) — chỉ ghi log, không lắp móc lên cửa nào. Đối chiếu một lần thu hồi thật (có ghi giờ) với các lần nạp thường sẽ lộ trường phân biệt cho vòng gắn ghi chú trở lại. (c) **Săn khung bong bóng (chỉ ghi log)** — móc hiển thị ô chat `ALChatTableItemCell.displayTalkTableItem:shouldRetryDownload:` giữ nguyên mẫu kiểm chữ ký `"@B"` của 1.4.50 nhưng thân móc chỉ gọi gốc rồi dump cây con (lớp + khung + bo góc, sâu ≤ 6, tối đa 120 dòng) của 3 ô đầu mỗi phiên, để vòng sau neo ghi chú theo khung bong bóng thật tìm được.
 
 ## Cập nhật 1.4.50
 
