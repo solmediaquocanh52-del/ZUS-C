@@ -14009,7 +14009,7 @@ static void ZUSRewriteLoadTextIds(void) {
             NSMutableArray *junk = [NSMutableArray array];
             for (NSString *v in gRewriteTextIds) if (!ZUSRewriteTextIdValid(v)) [junk addObject:v];
             if (junk.count) {
-                [gRewriteTextIds removeObjectsInArray:junk];
+                for (NSString *v in junk) [gRewriteTextIds removeObject:v];
                 [[gRewriteTextIds allObjects] writeToFile:[ZUSRewriteStoreFolder() stringByAppendingPathComponent:@"RecalledTextIds.plist"] atomically:YES];
                 ZUSLog(@"viết-lại: sổ huy hiệu tin chữ đã dọn %lu mã rác", (unsigned long)junk.count);
             }
