@@ -1,8 +1,18 @@
-# ZUS 1.4.44 (gói com.anhdang.zalounseen)
+# ZUS 1.4.45 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.45
+
+Bản PHÁP CHỨNG vòng 2 cho làm mờ danh sách — vẫn chỉ thêm ghi nhật ký và quan sát, **không thay đổi hành vi nào** (anh chốt gói 2026-12-06; gửi đếm ngược đã chạy thật ở 1.4.43 và bản sửa chữ của Anonymous giữ nguyên từng dòng). Log 1.4.44 (phiên 16:36) đã trả về đủ ba đáp án: **(A)** tay cầm mở menu chính là method `_handleMenuGesture:` của **chính lớp ô** (cử chỉ `_menuGesture` của cả ba lớp ô đều trỏ về chính ô; hai cử chỉ của `InboxListItem` chỉ là máy vuốt); **(B)** menu tuỳ biến là **`ZDSOverlay`** — lớp phủ toàn màn hình mọc ở tầng trên cùng của `ZARootWindow` sau ấn giữ, bên trong có thẻ ảnh chụp dòng vừa ấn (366×72 ở y≈553) — nhưng các **mục menu thật chưa chụp được** (dump cửa sổ vòng trước chỉ sâu 4 tầng, chụp ở +0,8 giây); **(C)** quyết định mờ của đoạn Hạnh (`213497080`) đọc **"sẽ phủ mờ"** (chỉ định có trong kho `blurchat`, công tắc tổng bật) — logic đúng tới quyết định, điểm chết nằm **trong khâu vẽ**. Bản này gắn ba máy ghi vòng 2:
+
+1. **Móc log-only `_handleMenuGesture:`** — tại điểm lắp móc layout của danh sách: đọc mã hoá của method ở cả ba lớp ô và ghi log; **chỉ gắn móc khi mã hoá đúng khuôn một tham số object** (trả void, đúng 1 tham số thật là object — họ `v@:@`; khác khuôn thì chỉ ghi log, không móc lớp đó — bài học #54). Thân móc gọi orig nguyên vẹn rồi mới ghi (tối đa 4 dòng/phiên): lớp ô, trạng thái cử chỉ (đọc qua tham số sau khi kiểm `isKindOfClass` `UIGestureRecognizer`) và `threadid` của ô qua đường `cachedItem`.
+2. **Dump trọn cây `ZDSOverlay`** — cùng điểm nổ của quan sát viên ấn giữ 1.4.44, hẹn thêm một bản dump ở **+1,2 giây** (bản dump cửa sổ nông ở +0,8 giây giữ nguyên): tìm `ZDSOverlay` trong các view tầng 1 của cửa sổ chứa danh sách (lớp tra một lần bằng `NSClassFromString`, lấy bản thêm **sau cùng**; không thấy thì ghi rõ) rồi dump **toàn bộ cây con** — không giới hạn độ sâu, tối đa 300 view, ngăn xếp tường minh, thu vào mảng giữ tham chiếu trước rồi mới ghi, cùng khuôn dump thanh nhập (thụt lề theo độ sâu, khung quy về cửa sổ, ẩn, alpha, hậu tố cử chỉ, targets/actions hỏi riêng từng sự kiện); riêng lá `UILabel`/`UIButtonLabel` kèm chữ đang hiện (khi ngắn) để đọc được tên các mục menu.
+3. **Log khâu vẽ** — ngay tại điểm áp mờ thật, sau khi lớp mờ được gắn vào nhãn xem trước: mỗi `threadid` một lần, tối đa 6 dòng/phiên — view đích (lớp, khung trong ô, khung trong cửa sổ) và lớp mờ thật (superview, khung, hiệu ứng); kèm một lần kiểm lại ở **+0,5 giây** trên hàng chờ chính: lớp mờ còn nằm trong cây của ô không (tra bằng đúng tag `0x5A55424C` mà khâu áp dùng), khung và superview lúc đó — chốt lớp mờ chết ở đâu: không được gắn, gắn sai khung, hay bị gỡ sau khi gắn.
+
+Có ba máy ghi này, bản sau mới chèn mục "Làm mờ dòng này" vào đúng cấu trúc menu ZDS và sửa đúng điểm chết của khâu vẽ.
 
 ## Cập nhật 1.4.44
 

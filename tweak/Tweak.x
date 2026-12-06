@@ -1,4 +1,87 @@
-// ZUS 1.4.44 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.45 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+//
+// 1.4.45 — PHÁP CHỨNG MỜ DANH SÁCH VÒNG 2:
+// MÓC LOG _handleMenuGesture: + DUMP TRỌN
+// CÂY ZDSOverlay + LOG KHÂU VẼ (anh chốt
+// gói 2026-12-06; vòng này vẫn CHỈ ghi
+// log + quan sát — không đổi hành vi của
+// bất kỳ tính năng nào; gửi đếm ngược đã
+// chạy thật ở 1.4.43 và bản sửa chữ của
+// Anonymous giữ nguyên từng dòng): log
+// 1.4.44 (phiên 16:36) trả về đủ ba đáp
+// án: (A) tay cầm mở menu chính là
+// method _handleMenuGesture: của CHÍNH
+// lớp ô (cử chỉ _menuGesture của cả ba
+// lớp ô đều trỏ về chính ô ->
+// _handleMenuGesture:; hai cử chỉ của
+// InboxListItem chỉ là máy vuốt); (B)
+// menu tuỳ biến là ZDSOverlay — lớp
+// phủ toàn màn hình mọc ở tầng trên
+// cùng của ZARootWindow sau ấn giữ,
+// bên trong có thẻ ảnh chụp dòng vừa
+// ấn (366×72 ở y≈553) — nhưng các MỤC
+// menu thật chưa chụp được (dump cửa
+// sổ vòng trước chỉ sâu 4 tầng và
+// chụp ở +0.8 giây); (C) quyết định mờ
+// của đoạn 213497080 đọc "sẽ phủ mờ"
+// (chỉ định có trong kho blurchat,
+// công tắc tổng bật) — logic đúng tới
+// quyết định, điểm chết nằm TRONG
+// khâu vẽ. Bản này gắn ba máy ghi
+// vòng 2: (A) MÓC LOG-ONLY
+// _handleMenuGesture: — tại điểm lắp
+// móc layout của danh sách: đọc mã
+// hoá của method ở cả ba lớp ô và ghi
+// log; CHỈ gắn móc khi mã hoá đúng
+// khuôn một tham số object (trả void,
+// đúng 1 tham số thật là object — họ
+// v@:@; khác khuôn thì chỉ ghi log,
+// không móc lớp đó — bài học #54);
+// thân móc gọi orig nguyên vẹn rồi
+// mới ghi (tối đa 4 dòng/phiên): lớp
+// ô, trạng thái cử chỉ (đọc qua tham
+// số sau khi kiểm isKindOfClass
+// UIGestureRecognizer) và threadid
+// của ô qua đường cachedItem. (B)
+// DUMP TRỌN CÂY ZDSOverlay — cùng
+// điểm nổ của quan sát viên ấn giữ
+// 1.4.44, hẹn thêm một bản dump ở
+// +1.2 giây (bản dump cửa sổ nông ở
+// +0.8 giây giữ nguyên): tìm
+// ZDSOverlay trong các view tầng 1
+// của cửa sổ chứa danh sách (lớp tra
+// một lần bằng NSClassFromString,
+// lấy bản thêm SAU CÙNG; không thấy
+// thì ghi rõ), dump TOÀN BỘ cây con
+// của nó — không giới hạn độ sâu,
+// tối đa 300 view, ngăn xếp tường
+// minh, thu vào mảng giữ tham chiếu
+// trước rồi mới ghi, cùng khuôn dump
+// thanh nhập (thụt lề theo độ sâu,
+// khung quy về cửa sổ, ẩn, alpha, hậu
+// tố cử chỉ, targets/actions hỏi
+// riêng từng sự kiện); riêng lá
+// UILabel/UIButtonLabel thì kèm chữ
+// đang hiện (khi ngắn) để đọc được
+// tên các mục menu. (C) LOG KHÂU VẼ —
+// ngay tại điểm áp mờ thật (sau khi
+// lớp mờ được gắn vào nhãn xem
+// trước): mỗi threadid một lần, tối
+// đa 6 dòng/phiên: view đích (lớp,
+// khung trong ô, khung trong cửa sổ)
+// và lớp mờ thật (superview, khung,
+// hiệu ứng); kèm một lần kiểm lại ở
+// +0.5 giây trên hàng chờ chính: lớp
+// mờ còn nằm trong cây của ô không
+// (tra bằng đúng tag 0x5A55424C mà
+// khâu áp dùng), khung và superview
+// lúc đó — chốt lớp mờ chết ở đâu:
+// không được gắn, gắn sai khung, hay
+// bị gỡ sau khi gắn. Có ba máy ghi
+// này, bản sau mới chèn mục "Làm mờ
+// dòng này" vào đúng cấu trúc menu
+// ZDS và sửa đúng điểm chết của khâu
+// vẽ.
 //
 // 1.4.44 — PHÁP CHỨNG MỜ DANH SÁCH: SĂN
 // TAY CẦM MENU ẤN GIỮ + LOG QUYẾT ĐỊNH
@@ -4172,7 +4255,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.44";
+    prof[@"_version"] = @"1.4.45";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -5194,7 +5277,7 @@ static int gZUSPanelRejectLog = 0;
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.44 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.45 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -8357,6 +8440,90 @@ static void ZUSListDumpWindowAfterLongPress(UIWindow *win) {
     }
 }
 
+// (B4) 1.4.45: DUMP TRỌN CÂY ZDSOverlay —
+// cùng điểm nổ với bản dump cửa sổ nông
+// (B2): hẹn thêm ở +1.2 giây, tìm
+// ZDSOverlay trong các view tầng 1 của
+// cửa sổ (lớp tra một lần bằng
+// NSClassFromString, lấy bản thêm SAU
+// CÙNG; không thấy thì ghi rõ) rồi dump
+// TOÀN BỘ cây con của nó — không giới
+// hạn độ sâu, tối đa 300 view, ngăn xếp
+// tường minh, thu vào mảng giữ tham
+// chiếu trước rồi mới ghi, cùng khuôn
+// dump thanh nhập của đếm ngược (thụt
+// lề theo độ sâu, khung quy về cửa sổ,
+// ẩn, alpha, hậu tố cử chỉ,
+// targets/actions hỏi RIÊNG từng sự
+// kiện); riêng lá UILabel/UIButtonLabel
+// thì kèm chữ đang hiện khi ngắn để đọc
+// được tên các mục menu.
+static Class gListZDSOverlayClass = Nil;
+static void ZUSListDumpZDSOverlay(UIWindow *win) {
+    if (!win) {
+        ZUSLog(@"mờ danh sách: dump ZDSOverlay — không có cửa sổ");
+        return;
+    }
+    if (!gListZDSOverlayClass) gListZDSOverlayClass = NSClassFromString(@"ZDSOverlay");
+    UIView *overlay = nil;
+    if (gListZDSOverlayClass) {
+        for (UIView *s in win.subviews) if ([s isKindOfClass:gListZDSOverlayClass]) overlay = s;
+    }
+    if (!overlay) {
+        ZUSLog(@"mờ danh sách: dump ZDSOverlay — không thấy ZDSOverlay nào trên cửa sổ lúc +1.2 giây");
+        return;
+    }
+    NSMutableArray *views = [NSMutableArray array];
+    NSMutableArray *depths = [NSMutableArray array];
+    NSMutableArray *stack = [NSMutableArray arrayWithObject:overlay];
+    NSMutableArray *dstack = [NSMutableArray arrayWithObject:@0];
+    while (stack.count && views.count < 300) {
+        UIView *cur = stack.lastObject;
+        [stack removeLastObject];
+        NSNumber *dep = dstack.lastObject;
+        [dstack removeLastObject];
+        [views addObject:cur];
+        [depths addObject:dep];
+        NSArray *subs = cur.subviews;
+        for (NSInteger i = (NSInteger)subs.count - 1; i >= 0; i--) {
+            [stack addObject:subs[i]];
+            [dstack addObject:@([dep intValue] + 1)];
+        }
+    }
+    ZUSLog(@"mờ danh sách: dump ZDSOverlay — %lu view (giới hạn 300)", (unsigned long)views.count);
+    for (NSUInteger idx = 0; idx < views.count; idx++) {
+        UIView *v = views[idx];
+        int dep = [depths[idx] intValue];
+        NSMutableString *indent = [NSMutableString string];
+        for (int k = 0; k < dep; k++) [indent appendString:@"  "];
+        CGRect wf = CGRectZero;
+        @try { wf = [v convertRect:v.bounds toView:nil]; } @catch (NSException *e) {}
+        NSMutableString *body = [NSMutableString stringWithFormat:@"%@%@ %@ ẩn=%d alpha=%.2f", indent, NSStringFromClass([v class]), NSStringFromCGRect(wf), (int)v.hidden, v.alpha];
+        if ([v isKindOfClass:[UIControl class]]) {
+            UIControl *ctl = (UIControl *)v;
+            NSMutableArray *desc = [NSMutableArray array];
+            UIControlEvents evts[3] = {UIControlEventTouchUpInside, UIControlEventTouchDown, UIControlEventValueChanged};
+            for (id t in ctl.allTargets) {
+                for (int ei = 0; ei < 3; ei++) {
+                    NSArray *acts = [ctl actionsForTarget:t forControlEvent:evts[ei]];
+                    for (NSString *a in acts) [desc addObject:[NSString stringWithFormat:@"%@ -> %@", NSStringFromClass([t class]), a]];
+                }
+            }
+            if (desc.count) [body appendFormat:@" | targets/actions: %@", [desc componentsJoinedByString:@" ; "]];
+        }
+        if (v.gestureRecognizers.count) {
+            NSMutableArray *grs = [NSMutableArray array];
+            for (UIGestureRecognizer *g in v.gestureRecognizers) [grs addObject:NSStringFromClass([g class])];
+            [body appendFormat:@" | cử chỉ: %@", [grs componentsJoinedByString:@","]];
+        }
+        if ([v isKindOfClass:[UILabel class]]) {
+            NSString *t = ((UILabel *)v).text;
+            if (t.length && t.length <= 40) [body appendFormat:@" chữ='%@'", t];
+        }
+        ZUSLog(@"mờ danh sách: dump ZDSOverlay — %@", body);
+    }
+}
+
 // (B3) ĐIỂM NỔ CỦA QUAN SÁT VIÊN: một lần
 // ấn giữ dòng BẮT ĐẦU (trạng thái Began)
 // thì hẹn đúng MỘT bản dump sau 0.8 giây
@@ -8376,6 +8543,13 @@ static void ZUSListOnRowLongPress(UIGestureRecognizer *gr) {
     }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         ZUSListDumpWindowAfterLongPress(win);
+    });
+    // 1.4.45: hẹn thêm dump TRỌN cây ZDSOverlay ở +1.2
+    // giây — các mục menu thật của Zalo cần thêm thời
+    // gian dựng so với bản dump cửa sổ nông ở +0.8 giây.
+    ZUSLog(@"mờ danh sách: hẹn thêm dump ZDSOverlay sau 1.2 giây");
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        ZUSListDumpZDSOverlay(win);
     });
 }
 
@@ -8437,6 +8611,154 @@ static void ZUSListLogDecision(NSString *threadid, NSString *uid, BOOL inGroupSt
            threadid.length ? threadid : @"(chưa rõ)", (int)inGroupStore,
            uid.length ? uid : @"(chưa rõ)", (int)inUidBook,
            (int)(gEnabled && gBlurPrivate), verdict);
+}
+
+// ----- 1.4.45: PHÁP CHỨNG MỜ DANH SÁCH VÒNG 2
+// (CHỈ ghi log + quan sát — không đổi hành vi
+// áp mờ, không đổi khâu nhận ô) ----- (A) MÓC
+// LOG-ONLY _handleMenuGesture:: pháp chứng
+// 1.4.44 chỉ mặt tay cầm mở menu là method
+// _handleMenuGesture: của CHÍNH lớp ô. Móc
+// được lắp bằng MSHookMessageEx tại cùng
+// điểm lắp móc layout của danh sách, theo
+// ĐÚNG khuôn kiểm tra hình dạng của các cửa
+// đã chứng minh: đọc mã hoá của method
+// trước, CHỈ gắn khi đạt khuôn, thân móc
+// gọi orig nguyên vẹn rồi mới ghi log.
+// Khuôn được chấp nhận (họ v@:@): trả void,
+// tổng 3 tham số kể cả self/_cmd — tức ĐÚNG
+// một tham số thật — và tham số đó là
+// object (ký tự đầu mã hoá '@'); khác
+// khuôn thì chỉ ghi log, KHÔNG móc lớp đó
+// (bài học #54). (C) LOG KHÂU VẼ: ghi ngay
+// tại điểm áp mờ thật + kiểm lại sau 0.5
+// giây xem lớp mờ còn trong cây của ô
+// không.
+static BOOL ZUSMenuGestureShapeOK(Method m) {
+    if (!m) return NO;
+    if (method_getNumberOfArguments(m) != 3) return NO;
+    char ret[8] = {0};
+    method_getReturnType(m, ret, sizeof(ret));
+    if (ret[0] != 'v') return NO;
+    char a2[8] = {0};
+    method_getArgumentType(m, 2, a2, sizeof(a2));
+    return a2[0] == '@';
+}
+
+static int gListMenuGestureFireCount = 0;
+static void ZUSListMenuGestureLog(__unsafe_unretained id cell, __unsafe_unretained id arg) {
+    if (gListMenuGestureFireCount >= 4) return;
+    gListMenuGestureFireCount++;
+    @try {
+        long st = -1;
+        if ([arg isKindOfClass:[UIGestureRecognizer class]]) st = (long)((UIGestureRecognizer *)arg).state;
+        id model = ZUSListModelOfCell(cell);
+        NSString *threadid = ZUSListThreadIDOfModel(model);
+        ZUSLog(@"mờ danh sách: _handleMenuGesture: NỔ — ô %@, trạng thái cử chỉ=%ld, threadid=%@",
+               NSStringFromClass([cell class]), st, threadid.length ? threadid : @"(chưa rõ)");
+    } @catch (NSException *e) {
+        ZUSLog(@"mờ danh sách: _handleMenuGesture: NỔ — ghi log lỗi (%@)", e.name);
+    }
+}
+
+static void (*gListMenuGestureOrig1)(id, SEL, id) = NULL;
+static void ZUSListMenuGestureHook1(id rcv, SEL _cmd, id arg) {
+    if (gListMenuGestureOrig1) gListMenuGestureOrig1(rcv, _cmd, arg);
+    ZUSListMenuGestureLog(rcv, arg);
+}
+static void (*gListMenuGestureOrig2)(id, SEL, id) = NULL;
+static void ZUSListMenuGestureHook2(id rcv, SEL _cmd, id arg) {
+    if (gListMenuGestureOrig2) gListMenuGestureOrig2(rcv, _cmd, arg);
+    ZUSListMenuGestureLog(rcv, arg);
+}
+static void (*gListMenuGestureOrig3)(id, SEL, id) = NULL;
+static void ZUSListMenuGestureHook3(id rcv, SEL _cmd, id arg) {
+    if (gListMenuGestureOrig3) gListMenuGestureOrig3(rcv, _cmd, arg);
+    ZUSListMenuGestureLog(rcv, arg);
+}
+
+static BOOL gListMenuGestureProbeInstalled = NO;
+static NSMutableSet *gListMenuGestureHookedClasses = nil;
+static void ZUSInstallMenuGestureProbeForClass(NSString *cn, IMP imp, IMP *slot) {
+    if (!gListMenuGestureHookedClasses) gListMenuGestureHookedClasses = [NSMutableSet set];
+    if ([gListMenuGestureHookedClasses containsObject:cn]) return;
+    [gListMenuGestureHookedClasses addObject:cn];
+    Class cell = NSClassFromString(cn);
+    if (!cell) {
+        ZUSLog(@"mờ danh sách: dò _handleMenuGesture: — không thấy lớp ô %@", cn);
+        return;
+    }
+    SEL sel = sel_registerName("_handleMenuGesture:");
+    Method m = class_getInstanceMethod(cell, sel);
+    const char *enc = m ? method_getTypeEncoding(m) : NULL;
+    ZUSLog(@"mờ danh sách: dò _handleMenuGesture: — lớp %@, mã hoá %@", cn, enc ? @(enc) : @"(không có method)");
+    if (!ZUSMenuGestureShapeOK(m)) {
+        ZUSLog(@"mờ danh sách: _handleMenuGesture: của %@ không đúng khuôn v@:@ — chỉ ghi log, KHÔNG gắn móc", cn);
+        return;
+    }
+    MSHookMessageEx(cell, sel, imp, slot);
+    ZUSLog(@"mờ danh sách: đã gắn móc log _handleMenuGesture: lên %@ (chỉ ghi log, gọi orig nguyên vẹn)", cn);
+}
+
+static void ZUSInstallMenuGestureProbe(void) {
+    if (gListMenuGestureProbeInstalled) return;
+    gListMenuGestureProbeInstalled = YES;
+    NSMutableArray *names = [NSMutableArray array];
+    if (gListCellClassName) [names addObject:gListCellClassName];
+    for (NSString *cn in gListCellClassNames) if (![names containsObject:cn]) [names addObject:cn];
+    IMP imps[3] = { (IMP)ZUSListMenuGestureHook1, (IMP)ZUSListMenuGestureHook2, (IMP)ZUSListMenuGestureHook3 };
+    IMP *slots[3] = { (IMP *)&gListMenuGestureOrig1, (IMP *)&gListMenuGestureOrig2, (IMP *)&gListMenuGestureOrig3 };
+    int idx = 0;
+    for (NSString *cn in names) {
+        if (idx >= 3) break;
+        ZUSInstallMenuGestureProbeForClass(cn, imps[idx], slots[idx]);
+        idx++;
+    }
+}
+
+// (C) LOG KHÂU VẼ: gọi ngay sau khi lớp mờ
+// thật được gắn vào nhãn xem trước trong
+// thân áp — ghi view đích (lớp, khung
+// trong ô, khung trong cửa sổ) và lớp mờ
+// thật (superview, khung, hiệu ứng), rồi
+// hẹn MỘT lần kiểm lại ở +0.5 giây trên
+// hàng chờ chính: tra lại lớp mờ bằng
+// đúng tag 0x5A55424C mà khâu áp dùng,
+// xem nó còn nằm trong cây của ô không.
+// Mỗi khoá đoạn một lần, tối đa 6
+// dòng/phiên. Chỉ ghi log — khâu áp mờ
+// không đổi một dòng.
+static NSMutableSet *gListApplySeenSet = nil;
+static int gListApplyCount = 0;
+static void ZUSListLogApplyStep(UIView *cell, UILabel *preview, UIVisualEffectView *ov, NSString *threadid, NSString *uid) {
+    NSString *key = threadid.length ? threadid : (uid.length ? uid : @"(không mã)");
+    if (!gListApplySeenSet) gListApplySeenSet = [NSMutableSet set];
+    if ([gListApplySeenSet containsObject:key] || gListApplyCount >= 6) return;
+    [gListApplySeenSet addObject:key];
+    gListApplyCount++;
+    @try {
+        CGRect inCell = [preview convertRect:preview.bounds toView:cell];
+        CGRect inWin = [preview convertRect:preview.bounds toView:nil];
+        ZUSLog(@"mờ danh sách: khâu vẽ — threadid=%@, view đích lớp %@, khung trong ô %@, khung trong cửa sổ %@, lớp mờ: superview=%@, khung %@, hiệu ứng=%@",
+               threadid.length ? threadid : @"(chưa rõ)",
+               NSStringFromClass([preview class]),
+               NSStringFromCGRect(inCell),
+               NSStringFromCGRect(inWin),
+               ov.superview ? NSStringFromClass([ov.superview class]) : @"(chưa gắn)",
+               NSStringFromCGRect(ov.frame),
+               ov.effect ? NSStringFromClass([ov.effect class]) : @"(không)");
+    } @catch (NSException *e) {
+        ZUSLog(@"mờ danh sách: khâu vẽ — ghi log lỗi (%@)", e.name);
+    }
+    NSString *tidLog = threadid.length ? threadid : key;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        UIView *still = [cell viewWithTag:0x5A55424C];
+        ZUSLog(@"mờ danh sách: khâu vẽ +0.5s — threadid=%@, lớp mờ còn=%d, khung %@, superview=%@",
+               tidLog,
+               still ? 1 : 0,
+               still ? NSStringFromCGRect(still.frame) : @"(không)",
+               still.superview ? NSStringFromClass([still.superview class]) : @"(không)");
+    });
 }
 
 static void (*gListBlurOrigLayout)(id, SEL) = NULL;
@@ -8552,6 +8874,10 @@ static void ZUSListBlurLayoutApply(__unsafe_unretained id rcv) {
             gListBlurDecisionLog++;
             ZUSLog(@"mờ danh sách: ô uid %@ — PHỦ MỜ nhãn xem trước, khung %@ trong ô (lần %d)", keyLog, NSStringFromCGRect([preview convertRect:preview.bounds toView:cell]), gListBlurDecisionLog);
         }
+        // 1.4.45: log khâu vẽ — ghi view đích + lớp mờ
+        // thật vừa gắn, hẹn kiểm lại sau 0.5 giây (chỉ
+        // ghi log; khâu áp mờ không đổi một dòng).
+        ZUSListLogApplyStep(cell, preview, ov, threadid, uid);
     } @catch (NSException *e) {}
 }
 
@@ -8615,6 +8941,10 @@ static void ZUSInstallListBlurHook(void) {
         ZUSInstallListBlurHookForClass(cn, imps[idx], slots[idx]);
         idx++;
     }
+    // 1.4.45: cùng điểm lắp móc này, gắn thêm móc
+    // log-only _handleMenuGesture: cho các lớp ô
+    // (tự kiểm tra hình dạng từng lớp, chỉ ghi log).
+    ZUSInstallMenuGestureProbe();
     gListBlurHooked = YES;
 }
 
@@ -12042,7 +12372,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.44 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.45 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];
