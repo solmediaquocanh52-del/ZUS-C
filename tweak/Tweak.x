@@ -1,6 +1,35 @@
-// ZUS 1.4.51 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.52 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
 //
 //
+// 1.4.52 — KHO THU HỒI CẤT CẢ TIN ĐI
+// (anh duyệt 2026-12-06 21:58; giữ nguyên
+// bộ code hoàn chỉnh của 1.4.51 — đếm
+// ngược, logic 45 cửa, đồng bộ luồng kho
+// 1.4.47, toàn bộ làm mờ danh sách, lớp
+// viết-lại kèm thẻ "[Tin nhắn đã bị thu
+// hồi]" và móc UndoChatProcessor của nó,
+// pháp chứng 1.4.51 — không đổi một dòng
+// ngoài hai bucket của bản này): chẩn
+// đoán từ code + log ZUS11 — khâu cất kho
+// chỉ có một điểm gọi ở thời điểm thu
+// hồi/nạp lại (ZUSNoteBlocked, nhóm 4,
+// *TableItem) và không hề có điều kiện
+// người gửi; tin mình vừa gửi rồi thu
+// hồi ngay trong cùng phiên mở đoạn chat
+// không qua điểm gọi đó khi nội dung còn
+// nguyên, tới lúc cửa parser chạy thì
+// nội dung trên item đã bị cửa entity
+// thay trước nên cất trích rỗng. Bản này
+// thêm đúng một đường cất SỚM: móc riêng
+// trên cửa hiển thị ô chat (kiểm chữ ký
+// "@B", gọi gốc trước) — tin chữ vừa hiện
+// lên (kể cả tin mình vừa gửi) được cất
+// ngay qua đúng ZUSVaultCaptureImpl:
+// cùng chuỗi trích mã, cùng kho, cùng
+// hàng đợi nối tiếp, cùng trần và khử
+// trùng; cất mới ghi dòng riêng "đã cất
+// 1 tin đi". Media không nằm trong vòng
+// này. Mọi thứ khác giữ nguyên 1.4.51.
 // 1.4.51 — TẮT GHI CHÚ THU HỒI + PHÁP
 // CHỨNG TÍN HIỆU THU HỒI THẬT + SĂN KHUNG
 // BONG BÓNG (anh duyệt 2026-12-06 20:09;
@@ -2254,6 +2283,13 @@ static void ZUSNoteCalledOnce(id self, SEL _cmd, NSString *key) {
 // kể cả khi đoạn chat gốc đã trôi. Tối đa 200 tin gần nhất.
 static NSString *ZUSStringField(id obj, NSArray *keys);
 static id ZUSVaultTakeParser(__unsafe_unretained id item);
+// 1.4.52 (a): khai báo trước cho khâu cất sớm tin đi ở
+// vùng kho — cổng nhóm 4 (định nghĩa ở ZUSNoteBlocked
+// phía dưới) và chuỗi trích mã tin (định nghĩa ở vùng
+// pháp chứng 1.4.51, thân hàm ghi rõ chuỗi trích Y HỆT
+// khâu cất kho).
+static BOOL ZUSActiveForCat(int cat);
+static NSString *ZUSRecallItemMessageID(__unsafe_unretained id item);
 
 // 1.4.6: các object lồng một cấp trong item (bỏ qua kiểu nguyên
 // thuỷ/tập hợp) — tin bị thu hồi thường bọc object tin/đoạn chat ở
@@ -2785,6 +2821,151 @@ static void ZUSVaultCaptureImpl(__unsafe_unretained id item) {
 // trong ZUSVaultCaptureImpl ở trên.
 static void ZUSVaultCapture(__unsafe_unretained id item) {
     ZUSVaultSync(^{ ZUSVaultCaptureImpl(item); });
+}
+
+// ----- 1.4.52 (a): CẤT SỚM TIN ĐI QUA CỬA HIỂN THỊ -----
+// Chẩn đoán (đối chiếu code + log ZUS11 của 1.4.51):
+// khâu cất kho ZUSVaultCapture CHỈ có một điểm gọi —
+// ZUSNoteBlocked, khi một cửa thu hồi (nhóm 4) bị chặn
+// trên một *TableItem. Trong khâu cất KHÔNG có điều
+// kiện người gửi nào; điểm mù nằm ở ĐIỂM GỌI: kho chỉ
+// cất ở thời điểm thu hồi/nạp lại. Tin mình vừa gửi rồi
+// thu hồi ngay trong cùng một phiên mở đoạn chat không
+// hề qua điểm gọi đó khi nội dung còn nguyên — tới lúc
+// cửa parser thu hồi chạy (log ZUS11: 21:22:15) thì cửa
+// entity updateUndoMessageContent: đã chạy gốc trước
+// (lớp viết-lại cố ý cho qua với tin tự thu hồi) và nội
+// dung trên item đã bị thay, khâu cất trích rỗng, im
+// lặng trả về (đúng như log: không có dòng cất nào ở
+// 21:22:15). Bù lại, cửa hiển thị ô chat
+// ALChatTableItemCell.displayTalkTableItem:should-
+// RetryDownload: chạy cho MỌI tin ngay khi bong bóng
+// hiện lên — kể cả tin mình vừa gửi, khi nội dung và
+// mã tin còn nguyên vẹn.
+// Cách làm: móc RIÊNG thứ ba trên đúng cửa hiển thị đó
+// (hai móc sẵn có — hiển thị của lớp viết-lại và săn
+// bong bóng của pháp chứng 1.4.51 — giữ nguyên từng
+// dòng), cùng mẫu kiểm chữ ký "@B" như hai móc đó:
+// gọi gốc trước, rồi CẤT SỚM qua đúng
+// ZUSVaultCaptureImpl — cùng chuỗi trích mã (mã in ở
+// dòng log dưới đây lấy từ ZUSRecallItemMessageID,
+// chuỗi trích được ghi rõ là Y HỆT khâu cất kho; cửa
+// viết-lại bóc mã entity bằng ZUSRewriteMessageId —
+// unwrap messageId, hụt thì ZUSVaultEntityID — và
+// trên Zalo 26.x messageId của entity là OBJECT BỌC
+// nên cả khâu cất lẫn chuỗi trích đều phải rơi về
+// ZUSVaultEntityID: khoá cất của tin đi KHỚP khoá cửa
+// viết-lại sẽ tra), cùng kho prefs, cùng hàng đợi nối
+// tiếp của kho (kỷ luật 1.4.47), cùng trần 200 và khử
+// trùng của khâu cất gốc. CHỈ tin chữ: lọc trước bằng
+// lưới khoá chữ của khâu cất (kèm bản dự phòng trên
+// entity), loại chữ đã là dòng thông báo thu hồi, và
+// entity có mediatype khác 0 thì bỏ (media nằm ngoài
+// vòng này). Mỗi mã tin chỉ thử cất sớm MỘT lần mỗi
+// phiên (tập nhớ trong bộ nhớ, khoá @synchronized
+// trên khoá riêng như sổ của lớp viết-lại ở 1.4.47)
+// để cuộn danh sách không dội khâu cất. Cất mới thật
+// (trước chưa có khoá đó trong kho, sau có và nằm ở
+// đầu kho) thì ghi dòng riêng "đã cất 1 tin đi" —
+// đường cất sớm này tồn tại vì tin đi; tin đến đã có
+// đường parser lo nên trong thực tế dòng này là dấu
+// vết của tin đi vừa gửi (một tin đến chưa từng được
+// cất mà lần đầu hiện lên cũng có thể sinh dòng này —
+// khi đó nó vẫn là cất sớm qua cửa hiển thị).
+static NSObject *ZUSOutgoingStashLock(void) {
+    static NSObject *lock = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ lock = [[NSObject alloc] init]; });
+    return lock;
+}
+static NSMutableSet *gOutgoingStashTried = nil;
+
+static NSString *ZUSOutgoingItemText(__unsafe_unretained id item) {
+    static NSArray *textKeys = nil;
+    if (!textKeys) textKeys = @[@"content", @"text", @"message", @"messageText", @"title"];
+    for (NSString *k in textKeys) {
+        id v = nil;
+        @try { v = [item valueForKey:k]; } @catch (NSException *e) {}
+        if ([v isKindOfClass:[NSString class]] && [v length]) return v;
+    }
+    __unsafe_unretained id entity = ZUSVaultEntityOfItem(item);
+    if (entity) {
+        for (NSString *k in @[@"originTextRecallMsg", @"message"]) {
+            id v = nil;
+            @try { v = [entity valueForKey:k]; } @catch (NSException *e) {}
+            if ([v isKindOfClass:[NSString class]] && [v length]) return v;
+        }
+    }
+    return nil;
+}
+
+static void ZUSOutgoingStashTry(__unsafe_unretained id item) {
+    if (!item) return;
+    if (!ZUSActiveForCat(4)) return;
+    if (![NSStringFromClass(object_getClass(item)) containsString:@"TableItem"]) return;
+    NSString *mid = ZUSRecallItemMessageID(item);
+    if (!mid.length) return;
+    @synchronized (ZUSOutgoingStashLock()) {
+        if (!gOutgoingStashTried) gOutgoingStashTried = [NSMutableSet set];
+        if ([gOutgoingStashTried containsObject:mid]) return;
+        [gOutgoingStashTried addObject:mid];
+    }
+    NSString *text = ZUSOutgoingItemText(item);
+    if (!text.length) return;
+    if ([text containsString:@"đã được thu hồi"] ||
+        [text containsString:@"đã bị thu hồi"] ||
+        [text containsString:@"has been recalled"]) return;
+    __unsafe_unretained id entity = ZUSVaultEntityOfItem(item);
+    if (entity) {
+        id mt = nil;
+        @try { mt = [entity valueForKey:@"mediatype"]; } @catch (NSException *e) {}
+        if ([mt isKindOfClass:[NSNumber class]] && [mt intValue] != 0) return;
+    }
+    NSString *dkey = [@"id:" stringByAppendingString:mid];
+    ZUSVaultSync(^{
+        id before = ZUSReadObject(ZUS_KEY_VAULT);
+        BOOL presentBefore = NO;
+        if ([before isKindOfClass:[NSArray class]]) {
+            for (id e in (NSArray *)before) {
+                if ([e isKindOfClass:[NSDictionary class]] && [e[@"dkey"] isEqualToString:dkey]) { presentBefore = YES; break; }
+            }
+        }
+        if (presentBefore) return;
+        ZUSVaultCaptureImpl(item);
+        id after = ZUSReadObject(ZUS_KEY_VAULT);
+        if ([after isKindOfClass:[NSArray class]] && [(NSArray *)after count]) {
+            id head = [(NSArray *)after firstObject];
+            if ([head isKindOfClass:[NSDictionary class]] && [head[@"dkey"] isEqualToString:dkey]) {
+                ZUSLog(@"kho thu hồi: đã cất 1 tin đi (cất sớm qua cửa hiển thị, khoá id:%@)", mid);
+            }
+        }
+    });
+}
+
+static void (*gOutgoingOrigDisplay)(id, SEL, id, BOOL) = NULL;
+static void ZUSOutgoingDisplay(id rcv, SEL _cmd, id item, BOOL retry) {
+    if (gOutgoingOrigDisplay) gOutgoingOrigDisplay(rcv, _cmd, item, retry);
+    @try { ZUSOutgoingStashTry(item); } @catch (NSException *e) {}
+}
+
+static void ZUSInstallOutgoingStash(void) {
+    static BOOL started = NO;
+    if (started) return;
+    Class cell = NSClassFromString(@"ALChatTableItemCell");
+    if (!cell) { ZUSLog(@"cất sớm tin đi: không có class ALChatTableItemCell — chưa gắn móc"); return; }
+    SEL sel = NSSelectorFromString(@"displayTalkTableItem:shouldRetryDownload:");
+    Method m = class_getInstanceMethod(cell, sel);
+    if (!m) { ZUSLog(@"cất sớm tin đi: ALChatTableItemCell không có displayTalkTableItem:shouldRetryDownload: — chưa gắn móc"); return; }
+    BOOL ok = ((int)method_getNumberOfArguments(m) == 4);
+    if (ok) { char *t = method_copyArgumentType(m, 2); ok = (t && t[0] == '@'); if (t) free(t); }
+    if (ok) { char *t = method_copyArgumentType(m, 3); ok = (t && t[0] == 'B'); if (t) free(t); }
+    if (!ok) {
+        ZUSLog(@"cất sớm tin đi: displayTalkTableItem:shouldRetryDownload: có chữ ký lạ (enc %s) — bỏ qua cho an toàn", method_getTypeEncoding(m) ?: "?");
+        return;
+    }
+    started = YES;
+    MSHookMessageEx(cell, sel, (IMP)ZUSOutgoingDisplay, (IMP *)&gOutgoingOrigDisplay);
+    ZUSLog(@"cất sớm tin đi: đã gắn móc hiển thị ô chat ALChatTableItemCell.displayTalkTableItem: (cất sớm tin chữ vào kho thu hồi)");
 }
 
 // 1.4.23: cầu nối parser cho dump sâu của kho — móc chung
@@ -5045,7 +5226,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.51";
+    prof[@"_version"] = @"1.4.52";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -6074,7 +6255,7 @@ static void ZUSListScheduleVisibleReapply(void);
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.51 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.52 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -14760,7 +14941,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.51 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.52 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];
@@ -14780,6 +14961,7 @@ static void ZUSShowActivationPopup(void) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             ZUSInstallWhitelist();
             ZUSInstallBubbleHunt();
+            ZUSInstallOutgoingStash();
             ZUSRecallForensicCensus();
             ZUSInstallInAppButton();
             ZUSInstallStoryDownload();
@@ -14808,6 +14990,7 @@ static void ZUSShowActivationPopup(void) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(7 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                 ZUSInstallWhitelist();
                 ZUSInstallBubbleHunt();
+                ZUSInstallOutgoingStash();
                 ZUSRecallForensicCensus();
                 ZUSInstallTabBarGesture();
                 if (!gLiteMode || gCallBlock.count) ZUSInstallCallBlock();

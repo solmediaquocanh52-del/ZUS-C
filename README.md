@@ -1,8 +1,16 @@
-# ZUS 1.4.51 (gói com.anhdang.zalounseen)
+# ZUS 1.4.52 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.52
+
+Bản KHO THU HỒI CẤT CẢ TIN ĐI, theo hướng anh duyệt 2026-12-06 21:58 (giữ nguyên bộ code hoàn chỉnh của 1.4.51 từng dòng — đếm ngược, logic 45 cửa chặn, đồng bộ luồng kho 1.4.47, toàn bộ làm mờ danh sách, lớp viết-lại kèm thẻ `[Tin nhắn đã bị thu hồi]` và móc `UndoChatProcessor.updateUndoMessageContent:` của nó, pháp chứng 1.4.51 — ngoài hai bucket dưới đây không đổi một dòng).
+
+Chẩn đoán từ code + log ZUS11 (phiên 21:16:47): khâu cất kho `ZUSVaultCapture` **chỉ có một điểm gọi** — `ZUSNoteBlocked` khi một cửa thu hồi (nhóm 4) bị chặn trên một `*TableItem` — và trong khâu cất **không có điều kiện người gửi nào**; điểm mù nằm ở điểm gọi: kho chỉ cất ở thời điểm thu hồi/nạp lại. Anh tự gửi tin lúc ~21:22:05 rồi thu hồi lúc 21:22:15: cửa viết-lại `updateUndoMessageContent:` chạy (cờ tự thu hồi = 1) và các cửa parser bị chặn, nhưng **không có dòng cất kho nào** — vì cửa entity đã chạy gốc trước và thay nội dung trên item, tới lượt khâu cất thì trích rỗng, im lặng trả về. Một tin gửi và thu hồi trọn trong cùng một phiên mở đoạn chat không bao giờ qua điểm gọi cất khi nội dung còn nguyên.
+
+Phần việc duy nhất: **cất sớm qua cửa hiển thị** — móc riêng thứ ba trên `ALChatTableItemCell.displayTalkTableItem:shouldRetryDownload:` (cùng mẫu kiểm chữ ký `"@B"` như hai móc sẵn có của lớp viết-lại và của pháp chứng bong bóng; hai móc đó giữ nguyên từng dòng): gọi gốc trước, rồi cất tin chữ vừa hiện lên qua đúng `ZUSVaultCaptureImpl` — cùng chuỗi trích mã (khoá khớp khoá cửa viết-lại tra: trên Zalo 26.x `messageId` của entity là object bọc nên cả hai đường đều rơi về `ZUSVaultEntityID`), cùng kho prefs, cùng hàng đợi nối tiếp của kho (1.4.47), cùng trần 200 và khử trùng. Lọc trước: chỉ tin chữ (lưới khoá chữ của khâu cất, loại dòng thông báo thu hồi, entity có `mediatype` khác 0 thì bỏ — media ngoài vòng này), mỗi mã tin chỉ thử cất sớm một lần mỗi phiên. Cất mới thật thì ghi dòng riêng `kho thu hồi: đã cất 1 tin đi (cất sớm qua cửa hiển thị, khoá id:…)`. Mọi thứ khác giữ nguyên 1.4.51.
 
 ## Cập nhật 1.4.51
 
