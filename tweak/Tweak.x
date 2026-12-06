@@ -1,6 +1,56 @@
-// ZUS 1.4.53 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.54 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
 //
 //
+// 1.4.54 — TIN CHỮ ĐÃ THU HỒI MANG
+// HUY HIỆU ĐỎ, BONG BÓNG SẠCH (anh
+// duyệt 2026-12-06 22:52 — yêu cầu cứng
+// lặp hai lần: tin đã thu hồi VẪN PHẢI
+// HIỆN nội dung; huy hiệu là phần cộng
+// thêm, không thay thế): máy thật
+// 1.4.53 chốt chuỗi tự thu hồi đã khép
+// (nội dung giữ nguyên) nhưng dấu thu
+// hồi của tin chữ chỉ là thẻ chữ thường
+// "[Tin nhắn đã bị thu hồi]" nối trong
+// bong bóng, trong khi huy hiệu đỏ
+// "Đã thu hồi" mà anh thích (viên đỏ
+// góc trên-phải của ô, hàm
+// ZUSRewriteApplyBadge) xưa nay chỉ
+// gắn cho tin MEDIA. Bản này mở đúng
+// cơ chế huy hiệu sẵn có đó cho tin
+// chữ, không sửa hàm huy hiệu, không
+// sửa đường media: (1) thêm SỔ HUY
+// HIỆU TIN CHỮ — bản song song của sổ
+// media (tập riêng, file riêng
+// RecalledTextIds.plist, nạp một lần
+// bằng dispatch_once, khoá
+// @synchronized trên chính tập, chỉ
+// ghi đĩa khi có mã mới, không
+// trần/khử — y hệt sổ media); nhánh
+// tin chữ của cửa thu hồi ghi mã vào
+// sổ này sau mỗi lần khôi phục thành
+// công (cả tin đến lẫn tự thu hồi);
+// (2) móc hiển thị tra thêm sổ này cho
+// entity không-phải-media và gọi
+// nguyên ZUSRewriteApplyBadge; gỡ huy
+// hiệu khi ô tái dùng đã có móc
+// prepareForReuse lo sẵn. Cửa thu hồi
+// chỉ có entity, không có tay nắm
+// item/cell (đường media cũng vậy —
+// gắn ngay chỉ có ở móc provider vốn
+// nhận item), nên huy hiệu do lượt
+// hiển thị gắn; khôi phục có set
+// needUpdateSize nên ô hiển thị lại
+// ngay. (3) BONG BÓNG SẠCH: chữ ghi
+// vào entity nay là NGUYÊN nội dung
+// gốc, bỏ thẻ chữ nối đuôi — bong
+// bóng chỉ còn nội dung, dấu thu hồi
+// là viên đỏ. Mọi bước khôi phục còn
+// lại giữ nguyên từng dòng (thứ tự
+// nguồn, kho nội dung gốc, xoá cache
+// mention/RTF, kỷ luật ghi-có-điều-
+// kiện 1.4.35 — nay so chữ hiện tại
+// với nguyên văn sạch). Mọi thứ khác
+// giữ nguyên bộ code 1.4.53.
 // 1.4.53 — TỰ THU HỒI TIN CHỮ CŨNG GIỮ
 // BONG BÓNG (anh duyệt 2026-12-06 22:15
 // — ngoại lệ duy nhất chạm lớp viết-lại,
@@ -5265,7 +5315,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.53";
+    prof[@"_version"] = @"1.4.54";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -6187,7 +6237,7 @@ static void ZUSListScheduleVisibleReapply(void);
         [secs addObject:@{@"header": @"Quảng cáo", @"footer": @"Vòng 2: ZUS móc đúng bộ xử lý danh sách chat bên trong Inbox, ô nào bị chỉ mặt là quảng cáo sẽ bị thu chiều cao về 0. Mọi lần chỉ mặt đều ghi vào ZUS.log — nếu giấu nhầm đoạn chat thật, tắt công tắc này là danh sách trở lại bình thường ngay.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Chặn quảng cáo trong danh sách chat", @"key": ZUS_KEY_ADBLOCK, @"def": @NO, @"icon": @"ads"},
         ]}];
-        [secs addObject:@{@"header": @"Mở rộng — các khối mới", @"footer": @"Bốn khối gộp thêm ở 1.4.26, tất cả mặc định TẮT — anh chủ động bật từng cái. Viết-lại giữ nguyên bong bóng tin đã thu hồi ngay trong đoạn chat (thử nghiệm — kèm thẻ [Tin nhắn đã bị thu hồi]). Kho Giọng: gửi file nhạc thành tin thoại. Anonymous: sửa nội dung hiển thị của tin nhắn, chỉ đổi trên máy mình. AI tự trả lời: chỉ trả lời những người trong danh sách cho phép — danh sách trống là không trả lời ai.", @"rows": @[
+        [secs addObject:@{@"header": @"Mở rộng — các khối mới", @"footer": @"Bốn khối gộp thêm ở 1.4.26, tất cả mặc định TẮT — anh chủ động bật từng cái. Viết-lại giữ nguyên bong bóng tin đã thu hồi ngay trong đoạn chat (thử nghiệm — kèm huy hiệu đỏ "Đã thu hồi" gắn trên bong bóng). Kho Giọng: gửi file nhạc thành tin thoại. Anonymous: sửa nội dung hiển thị của tin nhắn, chỉ đổi trên máy mình. AI tự trả lời: chỉ trả lời những người trong danh sách cho phép — danh sách trống là không trả lời ai.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Chống thu hồi viết-lại — giữ bong bóng (thử nghiệm)", @"key": ZUS_KEY_REWRITE, @"def": @NO, @"icon": @"recall"},
             @{@"kind": @"switch", @"title": @"Kho Giọng — gửi nhạc thành tin thoại", @"key": ZUS_KEY_VOICEPACK, @"def": @NO, @"icon": @"voicepack"},
             @{@"kind": @"action", @"title": @"Quản lý Kho Giọng", @"act": @"voicepacks", @"icon": @"voicepack"},
@@ -6294,7 +6344,7 @@ static void ZUSListScheduleVisibleReapply(void);
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.53 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.54 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -13857,6 +13907,49 @@ static BOOL ZUSRewriteIsRecordedMedia(id obj) {
     }
 }
 
+// ----- sổ ghi mã tin CHỮ đã thu hồi (cho huy hiệu đỏ) -----
+// 1.4.54: bản song song của sổ media ở trên — cùng
+// khuôn (nạp một lần bằng dispatch_once theo bài
+// 1.4.47, khoá @synchronized trên chính tập, chỉ
+// ghi đĩa khi có mã MỚI, không trần/khử — y hệt
+// kỷ luật của sổ media), khác đúng hai chỗ: tập
+// riêng + file riêng RecalledTextIds.plist. Tin
+// chữ khôi phục thành công ở cửa thu hồi được ghi
+// mã vào đây; móc hiển thị tra sổ này để gắn huy
+// hiệu đỏ cho bong bóng tin chữ như với media.
+static NSMutableSet *gRewriteTextIds = nil;
+
+static void ZUSRewriteLoadTextIds(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        gRewriteTextIds = [NSMutableSet set];
+        @try {
+            NSArray *arr = [NSArray arrayWithContentsOfFile:[ZUSRewriteStoreFolder() stringByAppendingPathComponent:@"RecalledTextIds.plist"]];
+            for (id v in arr) if ([v isKindOfClass:[NSString class]]) [gRewriteTextIds addObject:v];
+        } @catch (NSException *e) {}
+    });
+}
+
+static void ZUSRewriteRecordTextId(NSString *mid) {
+    if (!mid.length) return;
+    ZUSRewriteLoadTextIds();
+    @synchronized (gRewriteTextIds) {
+        if ([gRewriteTextIds containsObject:mid]) return;
+        [gRewriteTextIds addObject:mid];
+        // Chỉ ghi đĩa khi có mã MỚI (sự kiện hiếm) — như sổ media.
+        @try { [[gRewriteTextIds allObjects] writeToFile:[ZUSRewriteStoreFolder() stringByAppendingPathComponent:@"RecalledTextIds.plist"] atomically:YES]; } @catch (NSException *e) {}
+    }
+}
+
+static BOOL ZUSRewriteIsRecordedText(id obj) {
+    NSString *mid = ZUSRewriteMessageId(obj);
+    if (!mid.length) return NO;
+    ZUSRewriteLoadTextIds();
+    @synchronized (gRewriteTextIds) {
+        return [gRewriteTextIds containsObject:mid];
+    }
+}
+
 // ----- kho giữ nội dung gốc của tin chữ (theo mã tin) -----
 static NSString *ZUSRewriteStoredOriginal(NSString *mid) {
     if (!mid.length) return nil;
@@ -14016,7 +14109,12 @@ static void ZUSRewriteUpdateUndo(id rcv, SEL _cmd, id entity) {
             return;
         }
         ZUSRewriteStoreOriginal(mid, original);
-        NSString *display = [original stringByAppendingString:@"\n[Tin nhắn đã bị thu hồi]"];
+        // 1.4.54: bong bóng chỉ hiện NGUYÊN nội dung
+        // gốc — bỏ thẻ chữ nối đuôi "\n[Tin nhắn đã
+        // bị thu hồi]"; dấu thu hồi nay là huy hiệu
+        // đỏ gắn trên cell như media (mã tin được
+        // ghi vào sổ huy hiệu tin chữ ngay dưới).
+        NSString *display = original;
         // 1.4.35: chỉ ghi lại chữ + ép tính lại kích thước
         // khi chữ THẬT SỰ đổi — bản cũ ghi vô điều kiện.
         BOOL zusRWChanged = ![ZUSRewriteEntityText(entity) isEqualToString:display];
@@ -14025,6 +14123,16 @@ static void ZUSRewriteUpdateUndo(id rcv, SEL _cmd, id entity) {
         @try { [entity setValue:nil forKey:@"rtfString"]; } @catch (NSException *e) {}
         if (zusRWChanged) { @try { [entity setValue:@YES forKey:@"needUpdateSize"]; } @catch (NSException *e) {} }
         @synchronized (ZUSRewriteProcessedLock()) { [gRewriteProcessedIds addObject:mid]; } // 1.4.47: ghi sổ trong khoá
+        // 1.4.54: ghi mã vào sổ huy hiệu tin chữ để
+        // móc hiển thị gắn huy hiệu đỏ cho bong bóng
+        // này (cửa này chỉ có entity, không có tay
+        // nắm item/cell — như nhánh media ở trên,
+        // chỉ ghi sổ; huy hiệu do lượt hiển thị gắn,
+        // và khôi phục có set needUpdateSize nên ô
+        // sẽ được hiển thị lại ngay).
+        ZUSRewriteRecordTextId(mid);
+        static int blog = 0;
+        if (blog++ < 10) ZUSLog(@"viết-lại: đã ghi sổ huy hiệu tin chữ %@", mid);
         static int tlog = 0;
         if (tlog++ < 10) ZUSLog(@"viết-lại: đã giữ bong bóng tin chữ %@", mid);
         if (zusRWSelfRecall) {
@@ -14067,6 +14175,15 @@ static void ZUSRewriteDisplay(id rcv, SEL _cmd, id item, BOOL retry) {
     @try {
         __unsafe_unretained id entity = ZUSVaultEntityOfItem(item);
         if (entity && ZUSRewriteIsMediaEntity(entity) && ZUSRewriteIsRecordedMedia(entity)) {
+            ZUSRewriteApplyBadge(rcv);
+        }
+        // 1.4.54: tin CHỮ đã khôi phục (mã có trong
+        // sổ huy hiệu tin chữ) cũng gắn đúng huy
+        // hiệu đỏ sẵn có — cùng hàm, không sửa;
+        // kỷ luật chỉ-gắn như đường media, gỡ huy
+        // hiệu khi ô tái dùng đã có móc
+        // prepareForReuse lo sẵn.
+        if (entity && !ZUSRewriteIsMediaEntity(entity) && ZUSRewriteIsRecordedText(entity)) {
             ZUSRewriteApplyBadge(rcv);
         }
     } @catch (NSException *e) {}
@@ -14126,6 +14243,7 @@ static void ZUSInstallRewrite(void) {
     if (started) return;
     started = YES;
     ZUSRewriteLoadMediaIds();
+    ZUSRewriteLoadTextIds();
     Class undo = NSClassFromString(@"UndoChatProcessor");
     if (undo) {
         SEL usel = NSSelectorFromString(@"updateUndoMessageContent:");
@@ -14993,7 +15111,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.53 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.54 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];

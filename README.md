@@ -1,8 +1,20 @@
-# ZUS 1.4.53 (gói com.anhdang.zalounseen)
+# ZUS 1.4.54 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.54
+
+Bản TIN CHỮ ĐÃ THU HỒI MANG HUY HIỆU ĐỎ + BONG BÓNG SẠCH, theo hướng anh duyệt 2026-12-06 22:52 (yêu cầu cứng của anh, lặp hai lần: tin đã thu hồi **vẫn phải hiện nội dung** — huy hiệu là phần cộng thêm, không bao giờ thay thế nội dung; giữ nguyên bộ code hoàn chỉnh của 1.4.53 từng dòng — đếm ngược, logic 45 cửa chặn, kho thu hồi + cất sớm tin đi, toàn bộ làm mờ danh sách, pháp chứng 1.4.51, và lớp viết-lại ngoài đúng các điểm dưới đây).
+
+Xuất phát điểm từ máy thật 1.4.53: chuỗi thu hồi đã khép kín cả hai phía (nội dung tin chữ ở nguyên sau thu hồi, cả tin đến lẫn tự thu hồi), nhưng dấu thu hồi của tin chữ chỉ là thẻ chữ thường `[Tin nhắn đã bị thu hồi]` nối đuôi trong bong bóng — còn huy hiệu đỏ `Đã thu hồi` (viên đỏ ở góc trên-phải của ô, hàm `ZUSRewriteApplyBadge` của lớp viết-lại) xưa nay chỉ gắn cho tin **media** qua móc hiển thị (entity là media + mã có trong sổ media) và móc provider. Anh chốt: tin chữ cũng phải mang huy hiệu đỏ đó, bong bóng chỉ hiện nội dung gốc sạch.
+
+Ba điểm việc, tất cả trong lớp viết-lại:
+
+1. **Sổ huy hiệu tin chữ** — bản song song của sổ media sẵn có (`gRewriteMediaIds` / `RecalledMediaIds.plist`): tập riêng `gRewriteTextIds`, file riêng `RecalledTextIds.plist` trong cùng thư mục `Application Support/ZUS`, nạp một lần bằng `dispatch_once` (bài 1.4.47) ngay lúc lắp lớp viết-lại, khoá `@synchronized` trên chính tập (đúng kỷ luật khoá của sổ media), chỉ ghi đĩa khi có mã mới; sổ media không có trần/khử nên sổ này cũng vậy. Trong nhánh tin chữ của `ZUSRewriteUpdateUndo`, sau mỗi lần khôi phục thành công (cả tin đến lẫn tự thu hồi), mã tin được ghi vào sổ này, kèm dòng log thưa `viết-lại: đã ghi sổ huy hiệu tin chữ <mid>`.
+2. **Móc hiển thị gắn huy hiệu cho tin chữ** — `ZUSRewriteDisplay` thêm một nhánh: entity **không phải media** mà mã có trong sổ huy hiệu tin chữ thì gọi nguyên `ZUSRewriteApplyBadge(rcv)` — hàm huy hiệu không sửa một dòng, nhánh media giữ nguyên từng dòng. Kỷ luật chỉ-gắn như đường media: không thêm logic gỡ nào; huy hiệu được gỡ khi ô tái dùng bởi móc `prepareForReuse` sẵn có. Cửa thu hồi chỉ nhận entity, **không có tay nắm item/cell** (đường media ở cửa này cũng chỉ ghi sổ — gắn ngay chỉ có ở móc provider vốn nhận item), nên huy hiệu do lượt hiển thị gắn; khôi phục có set `needUpdateSize` khi chữ đổi nên ô hiển thị lại ngay sau khôi phục.
+3. **Bong bóng sạch** — chữ ghi vào entity nay là **nguyên nội dung gốc** (`display = original`), bỏ hẳn phần nối đuôi `\n[Tin nhắn đã bị thu hồi]`. Mọi bước khôi phục còn lại giữ nguyên từng dòng: thứ tự nguồn nội dung (`originTextRecallMsg` → kho riêng `ZUS.rewrite.original.<mid>` → chữ hiện tại của entity), `ZUSRewriteStoreOriginal`, xoá cache mention/RTF, kỷ luật 1.4.35 (chỉ ghi + set `needUpdateSize` khi chữ thật sự đổi — phép so sánh không đổi câu chữ, nay so chữ hiện tại của entity với nguyên văn sạch). Không bóc được nội dung gốc nào thì vẫn để Zalo xử lý như cũ — không bao giờ ghi bong bóng rỗng.
 
 ## Cập nhật 1.4.53
 
