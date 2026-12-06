@@ -1,8 +1,17 @@
-# ZUS 1.4.55 (gói com.anhdang.zalounseen)
+# ZUS 1.4.56 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.56
+
+Cơ chế B cho tin chữ — thu hồi THẬT trong dữ liệu Zalo, hiện bản sao đã cất ở tầng view (anh chốt cơ chế B 2026-12-07 00:39: "làm tin chữ, media bỏ đi"):
+
+- Bản 1.4.55 và mọi bản trước dùng cơ chế A: cửa viết-lại nuốt lệnh thu hồi nên dữ liệu Zalo trên máy không bao giờ ghi nhận đã thu hồi — test tắt-tweak của anh cho thấy tin hiện lại như chưa từng thu hồi. Bản này đổi hẳn cho tin chữ: cửa viết-lại chỉ cất bản sao nội dung gốc vào kho riêng + ghi mã vào sổ huy hiệu tin chữ, rồi gọi gốc luôn để Zalo tự áp thu hồi thật vào dữ liệu của nó; cửa parser của đúng lớp tin chữ MessageTableItem (updateUndoWithParser:) cũng được nhả theo cùng cơ chế (khâu cất kho chạy trước y như cũ, mọi cửa và lớp item khác giữ nguyên chặn).
+- Khi tweak bật, lượt hiển thị ô chat tra mã tin: mã có trong sổ + có bản sao đã cất + bong bóng đang là dòng thu hồi của Zalo thì ZUS thay chữ trên nhãn bong bóng bằng bản sao (chỉ ở tầng view — không sửa dữ liệu Zalo) và gắn viên đỏ "Đã thu hồi" như trước. Tắt tweak hoặc gỡ tweak, mở lại Zalo: tin hiện đúng dòng thu hồi mặc định của Zalo — vì thu hồi nay là thật trong dữ liệu của Zalo.
+- Media giữ nguyên cơ chế cũ từng dòng (theo đúng lời anh bỏ media khỏi vòng này). Mọi tính năng khác — đếm ngược, làm mờ danh sách, kho thu hồi, Anonymous — không đổi so với 1.4.55.
+- Giới hạn nói trước: tin nào bóc mã ở cửa viết-lại ra mã rác thì không cất được bản sao (cửa không có tay nắm item) — các tin đó thu hồi thật và hiện dòng mặc định của Zalo; nếu không tìm thấy nhãn bong bóng trong ô thì chỉ ghi log, không thay chữ.
 
 ## Cập nhật 1.4.55
 
