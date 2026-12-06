@@ -1,8 +1,15 @@
-# ZUS 1.4.39 (gói com.anhdang.zalounseen)
+# ZUS 1.4.40 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.40
+
+Hai sửa từ log test 1.4.39 (2 phiên 13:23 + 13:24; anh chốt gói 2026-12-06) — cả hai đều ở tính năng gửi đếm ngược, sửa chuyện nó bám nhầm màn:
+
+1. **Đếm ngược — chỉ nhận ô qua cụm nhập chat thật** — luật không neo của 1.4.39 nhận đúng ô nhập chính (chuỗi tổ tiên qua `KBChatInputComponentView` > `KBToolbarView` > `HPGrowingTextView` > `MyTextView` > `HPTextViewInternal`) nhưng nhận nhầm cả ô soạn của màn sửa Anonymous: ô `UITextView` thường đó có chuỗi tổ tiên qua `UINavigationTransitionView` / `UIStackView`, leo lên gặp khung chứa nút điều hướng `_UIModernBarButton` nên lọt lưới — nút phủ bị đặt lên nút của màn sửa và đếm ngược chạy ngay tại đó (giữ tin, hết giờ bấm "gửi" vào nút điều hướng). Nay chính vòng leo tổ tiên của luật nhận phải chứa một view thuộc lớp `KBChatInputComponentView` (phân giải một lần bằng `NSClassFromString`, cache vào biến tĩnh; máy không có lớp này thì coi như không khớp) mới nhận ô; ô bị loại vì thiếu cụm này được ghi log tối đa 3 lần/phiên ("bỏ qua ô nhập ngoài cụm nhập chat"). Phần còn lại của luật nhận và đặt phủ giữ nguyên như 1.4.39.
+2. **Bộ tìm nút gửi — loại `PickerQualityButton`** — log 1.4.39 (phiên 13:23): lúc ô có chữ, bộ tìm chọn `PickerQualityButton` (nút chọn chất lượng ảnh, targets `KBToolbarView -> toolbarDidPress:`) làm "nút gửi", rồi khâu đặt phủ kết luận nó chưa hiện → nút phủ không bao giờ đặt được ở đoạn chat chính. Nay loại lớp này khỏi vòng chọn bằng đúng cơ chế đã dùng cho `PromoteButton`; ứng viên thắng mới (kỳ vọng `TypoButton`) sẽ được dòng log "nút gửi được chọn" ghi danh ở lần test tới.
 
 ## Cập nhật 1.4.39
 

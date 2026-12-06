@@ -1,4 +1,39 @@
-// ZUS 1.4.39 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.40 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+//
+// 1.4.40 — HAI SỬA TỪ LOG TEST 1.4.39 (2 phiên
+// 13:23 + 13:24; anh chốt gói 2026-12-06):
+// (1) ĐẾM NGƯỢC — CHỈ NHẬN Ô QUA CỤM NHẬP
+// CHAT THẬT: luật không neo của 1.4.39 nhận
+// đúng ô nhập chính (chuỗi tổ tiên qua
+// KBChatInputComponentView > KBToolbarView >
+// HPGrowingTextView > MyTextView >
+// HPTextViewInternal) nhưng NHẬN NHẦM cả ô
+// soạn của màn sửa Anonymous — ô UITextView
+// thường, chuỗi tổ tiên qua
+// UINavigationTransitionView / UIStackView,
+// leo lên gặp khung chứa nút điều hướng
+// _UIModernBarButton thế là lọt lưới: nút
+// phủ bị đặt lên nút của màn sửa và đếm
+// ngược chạy ngay tại đó (giữ tin, hết giờ
+// bấm "gửi" vào nút điều hướng). Nay vòng
+// leo tổ tiên của luật nhận phải chứa một
+// view thuộc lớp KBChatInputComponentView
+// (phân giải một lần bằng NSClassFromString,
+// cache vào biến tĩnh; thiếu lớp thì coi
+// như không khớp); ô bị loại vì thiếu cụm
+// này ghi log tối đa 3 lần/phiên. (2) BỘ
+// TÌM NÚT GỬI — LOẠI PickerQualityButton:
+// log 1.4.39 phiên 13:23 cho thấy lúc ô có
+// chữ bộ tìm chọn PickerQualityButton (nút
+// chọn chất lượng ảnh, targets KBToolbarView
+// -> toolbarDidPress:) làm "nút gửi" rồi
+// khâu đặt phủ kết luận nó chưa hiện → nút
+// phủ không bao giờ đặt được ở đoạn chat
+// chính. Nay loại lớp này khỏi vòng chọn
+// bằng đúng cơ chế đã loại PromoteButton;
+// ứng viên thắng mới (kỳ vọng TypoButton) sẽ
+// được dòng log "nút gửi được chọn" ghi
+// danh ở lần test tới.
 //
 // 1.4.39 — HAI VIỆC TỪ LOG TEST 1.4.38 (phiên
 // duy nhất 12:46, 1.201 dòng; anh chốt gói
@@ -3930,7 +3965,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.39";
+    prof[@"_version"] = @"1.4.40";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -4952,7 +4987,7 @@ static int gZUSPanelRejectLog = 0;
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.39 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.40 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -6458,7 +6493,13 @@ static UIButton *ZUSFindSendButtonIn(UIView *bar) {
     UIButton *bestVisible = nil, *bestAny = nil;
     CGFloat bestVisibleX = -1, bestAnyX = -1;
     for (UIButton *b in buttons) {
-        if ([NSStringFromClass([b class]) isEqualToString:@"PromoteButton"]) continue;
+        // 1.4.40: loại thêm PickerQualityButton (nút
+        // chọn chất lượng ảnh, targets KBToolbarView ->
+        // toolbarDidPress:) — log 1.4.39: lúc ô có chữ bộ
+        // tìm chọn trúng nó làm "nút gửi" rồi khâu đặt
+        // phủ kết luận nó chưa hiện, nút phủ không bao
+        // giờ đặt được ở đoạn chat chính.
+        if ([NSStringFromClass([b class]) isEqualToString:@"PromoteButton"] || [NSStringFromClass([b class]) isEqualToString:@"PickerQualityButton"]) continue;
         CGRect f = CGRectZero;
         @try { f = [b convertRect:b.bounds toView:bar]; } @catch (NSException *e) { continue; }
         CGFloat mx = CGRectGetMaxX(f);
@@ -6725,6 +6766,9 @@ static void ZUSCountdownPlaceOverlay(UIViewController *vc) {
 static int gCDFireLog = 0;
 static int gCDRawFireLog = 0;
 static BOOL gCDTopoLogged = NO;   // 1.4.39: đã ghi chuỗi tổ tiên của ô nhập ở lần nhận đầu tiên hay chưa
+static Class gCDChatInputClass = Nil;      // 1.4.40: lớp KBChatInputComponentView — phân giải một lần rồi cache ở đây
+static BOOL gCDChatInputClassTried = NO;   // 1.4.40: đã thử phân giải lớp cụm nhập chat hay chưa
+static int gCDOutsideClusterLog = 0;       // 1.4.40: ngân sách log bỏ qua ô ngoài cụm nhập chat (tối đa 3/phiên)
 // 1.4.37: đường xử lý CHUNG cho cả hai thông báo đổi
 // chữ (UITextView + UITextField). Log 1.4.36: bộ
 // quan sát UITextView lắp đủ hai phiên mà 0 dòng bắn
@@ -6741,6 +6785,24 @@ static BOOL gCDTopoLogged = NO;   // 1.4.39: đã ghi chuỗi tổ tiên của �
 // các hàm bắt giữ/gửi còn lại cũng vậy) — vòng này
 // chỉ ghi nhận để dò, chưa luồn qua (ghi rõ ở đây
 // thay vì sửa nửa vời vào bộ máy đã chốt).
+// 1.4.40: luật 1.4.39 NHẬN NHẦM ô của màn sửa
+// Anonymous (log 1.4.39, phiên 13:24:28): ô
+// UITextView thường của trình sửa có chuỗi tổ
+// tiên qua UINavigationTransitionView /
+// UIStackView — KHÔNG qua cụm nhập chat — nhưng
+// vẫn lọt lưới vì leo tổ tiên gặp khung chứa
+// nút điều hướng _UIModernBarButton; nút phủ bị
+// đặt lên nút của màn sửa và đếm ngược chạy
+// ngay tại đó (giữ tin, hết giờ bấm "gửi" vào
+// nút điều hướng). Nay thêm MỘT điều kiện vào
+// chính vòng leo trong thân hàm: chuỗi tổ tiên
+// phải chứa một view thuộc lớp
+// KBChatInputComponentView (phân giải một lần
+// bằng NSClassFromString, cache vào biến tĩnh;
+// máy không có lớp này thì coi như không
+// khớp). Ô bị loại vì thiếu cụm này được ghi
+// log tối đa 3 lần/phiên. Phần còn lại của
+// luật nhận + đặt phủ giữ nguyên như 1.4.39.
 static void ZUSCountdownNoteFired(NSNotification *note) {
     BOOL gate = gEnabled && gSendCountdown;
     // 1.4.39: LUẬT CHẤP NHẬN KHÔNG NEO — log 1.4.38
@@ -6765,10 +6827,29 @@ static void ZUSCountdownNoteFired(NSNotification *note) {
     UIView *bar = nil;
     if (gate && gZUSCurrentThreadID.length && [note.object isKindOfClass:[UITextView class]]) {
         UITextView *obj = (UITextView *)note.object;
-        for (UIView *anc = obj.superview; anc; anc = anc.superview) {
-            if (ZUSFindSendButtonIn(anc)) { bar = anc; break; }
+        // 1.4.40: phân giải lớp cụm nhập chat MỘT
+        // LẦN rồi cache; máy không có lớp này thì
+        // coi như không khớp (throughComponent
+        // luôn NO, ô nào cũng bị loại + ghi log).
+        if (!gCDChatInputClassTried) {
+            gCDChatInputClassTried = YES;
+            gCDChatInputClass = NSClassFromString(@"KBChatInputComponentView");
         }
-        if (bar) tv = obj;
+        BOOL throughComponent = NO;
+        for (UIView *anc = obj.superview; anc; anc = anc.superview) {
+            if (gCDChatInputClass && [anc isKindOfClass:gCDChatInputClass]) throughComponent = YES;
+            if (!bar && ZUSFindSendButtonIn(anc)) bar = anc;
+            if (bar && throughComponent) break;
+        }
+        if (bar && throughComponent) {
+            tv = obj;
+        } else if (!throughComponent && gCDOutsideClusterLog < 3) {
+            // Chuỗi tổ tiên KHÔNG qua cụm nhập chat
+            // thật → ô của màn khác (log 1.4.39: ô
+            // sửa Anonymous) — bỏ qua, ghi rõ lý do.
+            gCDOutsideClusterLog++;
+            ZUSLog(@"đếm ngược: bỏ qua ô nhập ngoài cụm nhập chat (không qua KBChatInputComponentView) — lớp ô %@", NSStringFromClass([obj class]));
+        }
     }
     BOOL accepted = (tv != nil);
     if (gCDRawFireLog < 6) {
@@ -10992,7 +11073,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.39 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.40 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];
