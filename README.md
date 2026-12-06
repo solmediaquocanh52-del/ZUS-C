@@ -1,8 +1,16 @@
-# ZUS 1.4.48 (gói com.anhdang.zalounseen)
+# ZUS 1.4.49 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.49
+
+Bản GẮN DÒNG LÀM MỜ VÀO POPUP MẶC ĐỊNH, theo bản chốt minh hoạ anh duyệt 2026-12-06 19:14 và bằng chứng máy thật của 1.4.48 (log phiên 18:55; sửa văng kho thu hồi của 1.4.47, chọn nhãn của 1.4.47, mờ kiểu ảnh chụp + áp ăn liền của 1.4.48, gửi đếm ngược đã chạy thật ở 1.4.43 và bản sửa chữ của Anonymous giữ nguyên từng dòng; logic 45 cửa chặn không đổi một dòng). Ba phần việc:
+
+1. **Tầng 1 — dòng trong popup mặc định.** Pháp chứng 1.4.48 đã tìm thấy menu thật: cửa sổ riêng `_ZDSMenuContainerWindow` (level 499) chứa `_ZDSMenuContainerRootView` → `ZDSPopoverContainerView` (240×306); các mục menu là nội dung **SwiftUI** bên trong `ZDSMenuHostingView` — không tồn tại dạng view con, không có hộp mục chung, không có nhãn mẫu dạng view. Vì vậy bản này gắn dòng của ZUS làm **view con cuối của chính `ZDSPopoverContainerView`**, đặt ngay dưới chiều cao gốc và **nới chiều cao hộp** thêm đúng chiều cao dòng (44; cỡ chữ theo nhãn mẫu trong hộp nếu có — thường không có nên dùng hệ thống 15), ghi lại chiều cao gốc + cờ đã nới để khâu dọn trả lại. Hai nhịp phục vụ +0,35/+0,9 giây đều thử tầng 1 trước; log ghi khung popup trước/sau khi gắn và một dòng **kiểm lại sống còn ở +0,5 giây** (dòng còn trong cây không, chiều cao nới còn giữ không — chỉ ghi log). Chạm dòng: ghi chỉ định theo đúng đường bảng (`ZUSListWriteDesignation`), áp lại ngay, đóng menu bằng cách **bắn target của cử chỉ chạm trên `_ZDSMenuContainerRootView`** (đọc bằng đường bóc targets sẵn có; hụt thì ẩn thẳng cửa sổ menu), kèm khâu đóng overlay sẵn có của 1.4.48 lên cửa sổ chính.
+2. **Tầng 2 — nút nổi dự phòng phía trên popup.** Cả hai nhịp đều hụt tầng 1 thì hiện nút nổi sẵn có (thẻ kính mờ tối, tag `0x5A55424E`) **trong cửa sổ menu**, đặt **phía trên popup** (`y = đỉnh popup − 54`, x/rộng theo popup, đưa lên trước nhất trong view gốc menu) — không còn bị popup che như hồi nút ở cửa sổ chính. Cửa sổ menu cũng không có thì ngã về khuôn 1.4.48 trong cửa sổ chính (trên/dưới thẻ ảnh chụp dòng). Mỗi lượt ấn giữ chỉ **một** trong hai tầng hiện; log ghi rõ `phục vụ bằng: dòng trong popup` / `phục vụ bằng: nút nổi phía trên popup`.
+3. **Đồng hồ canh viết lại + pháp chứng tỉa.** Bản 1.4.48 canh "ZDSOverlay còn trong cửa sổ chính" mà overlay đó thường trú → số lần tự gỡ trên máy thật là **0**, nút sống mãi sang cả màn chat. Nay đồng hồ 0,25 giây canh **cửa sổ menu đã bắt** (weak): cửa sổ mất/ẩn/`alpha < 0.05` thì gỡ, kèm **chốt cuộn** (contentOffset.y của danh sách lệch mốc lúc phục vụ quá 2pt thì gỡ) và chốt thế hệ ấn giữ như cũ. Gỡ = bỏ dòng (trả chiều cao hộp nếu đã nới và hộp còn) + bỏ nút nổi + tắt đồng hồ, log ghi lý do (`menu đã đóng` / `đã cuộn danh sách` / `lượt ấn giữ mới thay thế`). Pháp chứng tỉa: bỏ dump +2,5 giây và bỏ dump cây CALayer của ZDSOverlay (đúng 1 layer — đường chết), giữ dump mọi cửa sổ ở +1,5 giây.
 
 ## Cập nhật 1.4.48
 
