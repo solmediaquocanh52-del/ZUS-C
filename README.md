@@ -1,8 +1,15 @@
-# ZUS 1.4.49 (gói com.anhdang.zalounseen)
+# ZUS 1.4.50 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.50
+
+Bản CHỐNG THU HỒI GẮN GHI CHÚ + SỬA TRỄ NHỊP PHỤC VỤ MENU, theo phương án anh chốt 2026-12-06 19:43–19:46 (làm mờ danh sách của 1.4.49, sửa văng kho thu hồi của 1.4.47, gửi đếm ngược đã chạy thật ở 1.4.43 và bản sửa chữ của Anonymous giữ nguyên từng dòng; logic 45 cửa chặn — các quyết định chặn — không đổi một dòng, bản này chỉ THÊM một lời gọi đánh dấu tại điểm chặn thu hồi). Hai phần việc:
+
+1. **Chống thu hồi: chặn + giữ nguyên + gắn ghi chú nghiêng.** Anh gợi ý "lưu hết tin đến, ai thu hồi thì đẩy tin đã lưu trở lại kèm dòng ghi chú" — bản này đạt đúng hình ảnh đó bằng đường chắc hơn: cửa thu hồi vốn đã bị chặn nên model của tin **không bao giờ bị xoá**, bong bóng gốc ở nguyên vị trí với nội dung thật, không cần chế tin giả (tin giả phải giả cả model/thứ tự/định danh, sẽ biến mất hoặc nhân đôi khi đoạn chat nạp lại). Mới ở bản này là khâu **đánh dấu + ghi chú**: ngay tại điểm chặn (`ZUSNoteBlocked`, nhánh thu hồi, cùng cổng `TableItem` với khâu cất kho), mã tin được bóc bằng **đúng chuỗi trích của khâu cất kho** (khoá `idKeys` trên item → `messageId` của entity → `ZUSVaultEntityID` — chính là phần sau `id:` của khoá kho) và ghi vào tập bền **`recalledKept`** trong kho prefs chung: tối đa **500 mã gần nhất (FIFO)**, mọi đọc–sửa–ghi chạy qua **hàng đợi nối tiếp của kho** (kỷ luật 1.4.47, vì điểm chặn chạy trên nhiều luồng phụ), bản sao trong bộ nhớ đọc bằng `@synchronized`. Khâu hiển thị: móc `ALChatTableItemCell.displayTalkTableItem:shouldRetryDownload:` — đúng cửa lớp viết-lại đã dùng, **kiểm chữ ký** (4 tham số, `"@B"`) trước khi gắn — gọi gốc nguyên vẹn rồi gắn nhãn **nghiêng, xám, "Tin nhắn đã bị thu hồi"** (tag `0x5A554250`) cho ô có mã đã đánh dấu; ô tái dùng cho tin chưa đánh dấu thì gỡ nhãn sót. Mã hiện có **không có tay nắm view bong bóng** của ô chat nên ghi chú neo ở **dải trên của `contentView`** của ô (x = 12, cao 13) — neo này được ghi log ở lần gắn đầu tiên của phiên. Cửa chặn nào không bóc được mã tin thì bỏ qua đánh dấu (tin vẫn giữ nguyên nhờ cửa chặn như cũ, chỉ không mang ghi chú) và có log thưa đếm được. Dấu **không tự xoá** ở bản này.
+2. **Sửa trễ nhịp phục vụ menu.** Log 1.4.49 (phiên 19:31): nhịp phục vụ đầu **+0,35 giây** chạy khi cửa sổ menu còn chưa dựng (`chưa thấy cửa sổ menu (_ZDSMenuContainerWindow)`) nên dòng chỉ đáp ở nhịp **+0,9 giây** — mắt thường thấy trễ một nhịp. Nay bỏ lịch cố định: sau khi bắt ô, **khâu canh thăm 0,1 giây** chạy tối đa **1,5 giây**; mỗi nhịp chỉ kiểm tra tồn tại lặng (cửa sổ menu + hộp popup đã hiện và không mờ — đúng ngưỡng sẵn sàng của chính hàm gắn dòng) và **gắn dòng ngay** khi popup vừa hiện bằng đúng hàm gắn cũ. Hết 1,5 giây mà cửa sổ không hề hiện thì chạy **một lần** hàm phục vụ cũ với bộ đếm nhịp ép lên 1 — thử nốt tầng 1 lần cuối rồi sang tầng 2 (nút nổi) đúng khuôn cũ. Chốt thế hệ ấn giữ và **đồng hồ canh tự gỡ 0,25 giây giữ nguyên không đổi**; khâu dọn phục vụ nay tắt luôn đồng hồ thăm. Dòng log phục vụ ghi kèm độ trễ thật: `phục vụ bằng: dòng trong popup (sau x giây)`.
 
 ## Cập nhật 1.4.49
 
