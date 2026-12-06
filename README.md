@@ -1,8 +1,15 @@
-# ZUS 1.4.40 (gói com.anhdang.zalounseen)
+# ZUS 1.4.41 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.41
+
+Bản PHÁP CHỨNG cho tính năng gửi đếm ngược — chỉ thêm ghi nhật ký, **không thay đổi hành vi nào** (anh chốt gói 2026-12-06). Log test 1.4.40 (phiên duy nhất 14:12) cho thấy luật nhận ô của 1.4.40 chạy đúng: ô nhập chính được nhận (chuỗi tổ tiên qua `KBChatInputComponentView` như kỳ vọng), ô soạn của màn sửa Anonymous bị loại đúng lý do. Nhưng mọi lần đặt nút phủ ở đoạn chat chính vẫn chết ở cổng kiểm tra hiện của nút được chọn (`TypoButton`) — dòng log cũ chỉ nói "chưa hiện" mà không nói term nào chặn (ẩn / alpha dưới 0,05 / chưa vào cửa sổ). Và một nghi vấn lớn hơn vẫn treo: qua mọi vòng dò, kho nút `UIButton` trong thanh chỉ có `PromoteButton` ×4, `TypoButton` và `PickerQualityButton` thoáng qua — **không nút nào đổi hiện/ẩn theo việc ô có chữ**, trong khi nút gửi thật của Zalo phải hiện khi có chữ; nút gửi thật có thể là một `UIControl` khác hoặc một view bắt cử chỉ nằm ở chỗ khác trong cụm nhập. Bản này soi cả hai:
+
+1. **Pháp chứng cổng chặn đặt phủ** — dòng log ở cổng kiểm tra hiện của khâu đặt phủ nay ghi rõ term nào trượt kèm trị số của nút bị chọn: lớp, ẩn, alpha, có cửa sổ hay chưa, và khung quy về cửa sổ ("nút bị cổng chặn").
+2. **Dump toàn cây cụm nhập** — mỗi phiên dump hai lần toàn bộ cây view của cụm `KBChatInputComponentView`: một lần ở trạng thái mở đoạn (sau lần đặt phủ của đường hiện màn) và một lần ở trạng thái có chữ (ngay trước lần đặt phủ đầu tiên). Mỗi view một dòng: lớp, khung quy về cửa sổ, ẩn, alpha; `UIControl` kèm targets/actions của mọi sự kiện; view có bộ nhận diện cử chỉ kèm lớp của chúng; dòng nào có tên lớp hoặc action chứa "send" (không phân biệt hoa thường) được đánh dấu `>>>`. Bản sau mới chốt nút gửi thật theo bằng chứng dump này.
 
 ## Cập nhật 1.4.40
 

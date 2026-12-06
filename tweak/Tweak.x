@@ -1,4 +1,40 @@
-// ZUS 1.4.40 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.41 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+//
+// 1.4.41 — BẢN PHÁP CHỨNG ĐẾM NGƯỢC (chỉ
+// thêm ghi log, KHÔNG đổi hành vi nào; anh
+// chốt gói 2026-12-06): log test 1.4.40
+// (phiên duy nhất 14:12) cho thấy luật nhận
+// mới chạy đúng — ô nhập chính được nhận
+// (chuỗi tổ tiên qua KBChatInputComponentView
+// như kỳ vọng), ô sửa Anonymous bị loại đúng
+// lý do — nhưng MỌI lần đặt phủ ở đoạn chat
+// chính vẫn chết ở cổng kiểm tra hiện của
+// nút được chọn (TypoButton): dòng log cũ
+// chỉ nói "chưa hiện" mà không nói term nào
+// chặn (ẩn / alpha dưới 0.05 / chưa vào cửa
+// sổ). Và một nghi vấn lớn hơn vẫn treo: qua
+// mọi vòng dò, kho nút UIButton trong thanh
+// chỉ có PromoteButton ×4, TypoButton và
+// PickerQualityButton thoáng qua — không
+// nút nào đổi hiện/ẩn theo việc ô có chữ,
+// trong khi nút gửi thật của Zalo phải hiện
+// khi có chữ; nút gửi thật có thể là một
+// UIControl khác hoặc một view bắt cử chỉ
+// nằm ở chỗ khác trong cụm nhập. Bản này
+// soi cả hai: (A) dòng log ở cổng chặn của
+// khâu đặt phủ ghi rõ term nào trượt kèm
+// trị số ẩn/alpha/có cửa sổ/khung trong cửa
+// sổ của nút bị chọn; (B) DUMP TOÀN CÂY của
+// cụm KBChatInputComponentView, mỗi phiên
+// hai lần — một lần lúc mở đoạn, một lần
+// lúc ô có chữ ngay trước khi đặt phủ —
+// mỗi view một dòng: lớp, khung quy về cửa
+// sổ, ẩn, alpha; UIControl kèm
+// targets/actions của mọi sự kiện, view có
+// bộ nhận diện cử chỉ kèm lớp của chúng;
+// dòng nào có lớp hoặc action chứa "send"
+// thì đánh dấu ">>>". Bản sau mới chốt nút
+// gửi thật theo bằng chứng dump này.
 //
 // 1.4.40 — HAI SỬA TỪ LOG TEST 1.4.39 (2 phiên
 // 13:23 + 13:24; anh chốt gói 2026-12-06):
@@ -3965,7 +4001,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.40";
+    prof[@"_version"] = @"1.4.41";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -4987,7 +5023,7 @@ static int gZUSPanelRejectLog = 0;
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.40 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.41 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -6696,6 +6732,19 @@ static void ZUSCountdownPlaceOverlayCore(UIView *bar, UITextView *tv) {
         if (gCDPlaceLog < 3) {
             gCDPlaceLog++;
             ZUSLog(@"đếm ngược: nút gửi (lớp %@) chưa hiện lúc mở đoạn — chờ có chữ trong ô nhập", NSStringFromClass([btn class]));
+            // 1.4.41: pháp chứng khâu đặt phủ — log
+            // 1.4.40 (phiên 14:12) cho thấy MỌI lần
+            // đặt phủ ở đoạn chat chính đều chết ở
+            // cổng hiện này với nút TypoButton mà
+            // dòng log cũ không nói term nào chặn
+            // (ẩn / alpha / chưa vào cửa sổ). Nay
+            // ghi rõ term nào trượt kèm trị số +
+            // khung quy về cửa sổ, cùng ngân sách
+            // log với dòng trên.
+            CGRect wf = CGRectZero;
+            @try { wf = [btn convertRect:btn.bounds toView:nil]; } @catch (NSException *e) {}
+            ZUSLog(@"đếm ngược: nút bị cổng chặn — lớp %@, ẩn=%d, alpha=%.2f, có cửa sổ=%d, khung trong cửa sổ %@",
+                   NSStringFromClass([btn class]), (int)btn.hidden, btn.alpha, btn.window ? 1 : 0, NSStringFromCGRect(wf));
         }
         return;
     }
@@ -6769,6 +6818,122 @@ static BOOL gCDTopoLogged = NO;   // 1.4.39: đã ghi chuỗi tổ tiên của �
 static Class gCDChatInputClass = Nil;      // 1.4.40: lớp KBChatInputComponentView — phân giải một lần rồi cache ở đây
 static BOOL gCDChatInputClassTried = NO;   // 1.4.40: đã thử phân giải lớp cụm nhập chat hay chưa
 static int gCDOutsideClusterLog = 0;       // 1.4.40: ngân sách log bỏ qua ô ngoài cụm nhập chat (tối đa 3/phiên)
+static BOOL gCDDumpAppearDone = NO;        // 1.4.41: đã dump cụm nhập ở trạng thái mở đoạn hay chưa
+static BOOL gCDDumpTextDone = NO;          // 1.4.41: đã dump cụm nhập ở trạng thái có chữ hay chưa
+
+// 1.4.41: phân giải lớp cụm nhập chat nếu chưa
+// (dùng chung cache với luật nhận ở
+// ZUSCountdownNoteFired).
+static void ZUSCountdownResolveChatInputClass(void) {
+    if (!gCDChatInputClassTried) {
+        gCDChatInputClassTried = YES;
+        gCDChatInputClass = NSClassFromString(@"KBChatInputComponentView");
+    }
+}
+
+// 1.4.41: tìm cụm nhập chat bằng cách LEO TỔ
+// TIÊN của một view (ô nhập đã nhận, hoặc
+// thanh dò được ở đường hiện màn).
+static UIView *ZUSCountdownComponentFromView(UIView *v) {
+    ZUSCountdownResolveChatInputClass();
+    if (!gCDChatInputClass) return nil;
+    for (UIView *anc = v; anc; anc = anc.superview) {
+        if ([anc isKindOfClass:gCDChatInputClass]) return anc;
+    }
+    return nil;
+}
+
+// 1.4.41: tìm cụm nhập chat bằng cách QUÉT CÂY
+// CON của một gốc (ngăn xếp tường minh, không
+// đệ quy) — dùng ở đường hiện màn.
+static UIView *ZUSCountdownComponentInTree(UIView *root) {
+    if (!root) return nil;
+    ZUSCountdownResolveChatInputClass();
+    if (!gCDChatInputClass) return nil;
+    NSMutableArray *stack = [NSMutableArray arrayWithObject:root];
+    while (stack.count) {
+        UIView *cur = stack.lastObject;
+        [stack removeLastObject];
+        if ([cur isKindOfClass:gCDChatInputClass]) return cur;
+        for (UIView *s in cur.subviews) [stack addObject:s];
+    }
+    return nil;
+}
+
+// 1.4.41: DUMP TOÀN CÂY của cụm nhập chat —
+// pháp chứng cho bí ẩn nút gửi: qua mọi vòng
+// dò, kho nút UIButton trong thanh chỉ có
+// PromoteButton ×4, TypoButton và
+// PickerQualityButton thoáng qua — KHÔNG nút
+// nào đổi hiện/ẩn theo việc ô có chữ, nên nút
+// gửi thật có thể là một UIControl khác hoặc
+// một view bắt cử chỉ nằm ở chỗ khác trong
+// cụm. Hàm này ghi MỌI view trong cụm (tối đa
+// 220), thụt lề theo độ sâu, khung quy về cửa
+// sổ; view là UIControl thì kèm
+// targets/actions của mọi sự kiện; view có bộ
+// nhận diện cử chỉ thì kèm lớp của chúng (để
+// nhận diện view gửi chạy bằng cử chỉ). Dòng
+// nào có lớp hoặc action chứa "send" (không
+// phân biệt hoa thường) được đánh dấu ">>>".
+// Cây con được thu vào mảng TRƯỚC (mảng giữ
+// tham chiếu an toàn) rồi mới ghi từ mảng.
+static void ZUSCountdownDumpComponent(UIView *comp, NSString *state) {
+    if (!comp) {
+        ZUSLog(@"đếm ngược: dump cụm nhập [%@] — không tìm thấy cụm KBChatInputComponentView", state);
+        return;
+    }
+    NSMutableArray *views = [NSMutableArray array];
+    NSMutableArray *depths = [NSMutableArray array];
+    NSMutableArray *stack = [NSMutableArray arrayWithObject:comp];
+    NSMutableArray *dstack = [NSMutableArray arrayWithObject:@0];
+    while (stack.count && views.count < 220) {
+        UIView *cur = stack.lastObject;
+        [stack removeLastObject];
+        NSNumber *dep = dstack.lastObject;
+        [dstack removeLastObject];
+        [views addObject:cur];
+        [depths addObject:dep];
+        NSArray *subs = cur.subviews;
+        for (NSInteger i = (NSInteger)subs.count - 1; i >= 0; i--) {
+            [stack addObject:subs[i]];
+            [dstack addObject:@([dep intValue] + 1)];
+        }
+    }
+    ZUSLog(@"đếm ngược: dump cụm nhập [%@] — %lu view (giới hạn 220)", state, (unsigned long)views.count);
+    for (NSUInteger idx = 0; idx < views.count; idx++) {
+        UIView *v = views[idx];
+        int dep = [depths[idx] intValue];
+        NSMutableString *indent = [NSMutableString string];
+        for (int k = 0; k < dep; k++) [indent appendString:@"  "];
+        CGRect wf = CGRectZero;
+        @try { wf = [v convertRect:v.bounds toView:nil]; } @catch (NSException *e) {}
+        NSString *cls = NSStringFromClass([v class]);
+        BOOL mark = ([cls rangeOfString:@"send" options:NSCaseInsensitiveSearch].location != NSNotFound);
+        NSMutableString *body = [NSMutableString stringWithFormat:@"%@%@ %@ ẩn=%d alpha=%.2f", indent, cls, NSStringFromCGRect(wf), (int)v.hidden, v.alpha];
+        if ([v isKindOfClass:[UIControl class]]) {
+            UIControl *ctl = (UIControl *)v;
+            NSMutableArray *desc = [NSMutableArray array];
+            for (id t in ctl.allTargets) {
+                NSArray *acts = [ctl actionsForTarget:t forControlEvent:UIControlEventAllEvents];
+                if (!acts) acts = @[];
+                for (NSString *a in acts) {
+                    if ([a rangeOfString:@"send" options:NSCaseInsensitiveSearch].location != NSNotFound) mark = YES;
+                }
+                [desc addObject:[NSString stringWithFormat:@"%@ -> %@", NSStringFromClass([t class]), [acts componentsJoinedByString:@","]]];
+            }
+            if (desc.count) [body appendFormat:@" | targets/actions: %@", [desc componentsJoinedByString:@" ; "]];
+        }
+        if (v.gestureRecognizers.count) {
+            NSMutableArray *grs = [NSMutableArray array];
+            for (UIGestureRecognizer *gr in v.gestureRecognizers) [grs addObject:NSStringFromClass([gr class])];
+            [body appendFormat:@" | cử chỉ: %@", [grs componentsJoinedByString:@","]];
+        }
+        NSString *markPrefix = @"";
+        if (mark) markPrefix = @">>> ";
+        ZUSLog(@"%@đếm ngược: dump cụm nhập [%@] — %@", markPrefix, state, body);
+    }
+}
 // 1.4.37: đường xử lý CHUNG cho cả hai thông báo đổi
 // chữ (UITextView + UITextField). Log 1.4.36: bộ
 // quan sát UITextView lắp đủ hai phiên mà 0 dòng bắn
@@ -6883,6 +7048,18 @@ static void ZUSCountdownNoteFired(NSNotification *note) {
         if (gCDFireLog < 6) {
             gCDFireLog++;
             ZUSLog(@"đếm ngược: ô nhập của đoạn đang mở đổi chữ (có chữ) lần %d — dò cây nút gửi và thử đặt nút phủ", gCDFireLog);
+        }
+        // 1.4.41: dump cụm nhập một lần mỗi phiên
+        // ở trạng thái CÓ CHỮ, ngay trước lần đặt
+        // phủ — soi toàn cây cụm tìm nút gửi thật.
+        if (!gCDDumpTextDone) {
+            gCDDumpTextDone = YES;
+            @try {
+                UIView *comp = ZUSCountdownComponentFromView(tv);
+                ZUSCountdownDumpComponent(comp, @"có chữ");
+            } @catch (NSException *e) {
+                ZUSLog(@"đếm ngược: lỗi dump cụm nhập (có chữ): %@", e.name);
+            }
         }
         ZUSCountdownPlaceOverlayCore(bar, tv);
     }
@@ -7102,6 +7279,27 @@ static void ZUSChatFeaturesOnAppear(__unsafe_unretained id self) {
     } else if (!gCDTimer) {
         UIView *ov = ZUSCountdownFindOverlay();
         if (ov) [ov removeFromSuperview];
+    }
+    // 1.4.41: dump cụm nhập một lần mỗi phiên ở
+    // trạng thái MỞ ĐOẠN, ngay sau lần đặt phủ
+    // của đường hiện màn — đối chiếu với bản
+    // dump lúc có chữ để thấy nút gửi thật xuất
+    // hiện khi nào trong cụm. Cụm tìm trong cây
+    // của màn hình trước; không thấy thì leo tổ
+    // tiên của thanh dò được (cụm bám bàn phím
+    // có thể treo NGOÀI cây của màn hình chat).
+    if (gEnabled && gSendCountdown && !gCDDumpAppearDone) {
+        gCDDumpAppearDone = YES;
+        @try {
+            UIView *comp = ZUSCountdownComponentInTree(vc.view);
+            if (!comp) {
+                UIView *barA = ZUSFindInputBar(vc);
+                if (barA) comp = ZUSCountdownComponentFromView(barA);
+            }
+            ZUSCountdownDumpComponent(comp, @"mở đoạn");
+        } @catch (NSException *e) {
+            ZUSLog(@"đếm ngược: lỗi dump cụm nhập (mở đoạn): %@", e.name);
+        }
     }
 }
 
@@ -11073,7 +11271,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.40 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.41 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];
