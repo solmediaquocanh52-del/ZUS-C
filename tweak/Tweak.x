@@ -1,4 +1,74 @@
-// ZUS 1.4.43 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.44 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+//
+// 1.4.44 — PHÁP CHỨNG MỜ DANH SÁCH: SĂN
+// TAY CẦM MENU ẤN GIỮ + LOG QUYẾT ĐỊNH
+// TỪNG Ô (anh chốt gói 2026-12-06; vòng
+// này CHỈ ghi log + quan sát — không đổi
+// hành vi của bất kỳ tính năng nào; gửi
+// đếm ngược đã chạy thật ở 1.4.43 và bản
+// sửa chữ của Anonymous giữ nguyên từng
+// dòng): log 1.4.43 (phiên 15:55) cho
+// thấy phía danh sách đã đủ hết mà vẫn
+// 0 lớp mờ — mô hình lấy được qua
+// cachedItem (threadid + uid), móc
+// layoutSubviews đã gắn lên cả ba lớp
+// ô, đoạn 213497080 đã chỉ định mờ qua
+// bảng — nhưng chưa một lớp mờ nào
+// được vẽ; và menu ấn giữ dòng không
+// đi qua hai cửa đã dò
+// (presentViewController +
+// showChatLabelSettingActionSheetWithLog:
+// gắn đủ mà 0 lần nổ qua mọi phiên), VC
+// danh sách cũng không khai menu ngữ
+// cảnh UIKit. Ấn giữ dòng chạy qua cử
+// chỉ + block riêng của chính
+// InboxListItem (_zdsLongPressedGesture
+// → _onLongPressedActionHandler) và
+// menu là view tuỳ biến. Bản này gắn ba
+// máy ghi: (A) TAY CẦM — ngay trong
+// luồng xếp bố cục của ô, mỗi lớp ô
+// một lần mỗi phiên: đọc _menuGesture
+// của ô và _zdsLongPressedGesture +
+// _zdsPressedGesture của InboxListItem,
+// ghi từng cặp target/action của chúng
+// (đọc mảng targets trong @try, bóc
+// target/action khỏi đối tượng bọc một
+// cách phòng thủ) — chỉ mặt đối tượng +
+// selector mở menu; đọc không được
+// cũng ghi rõ thay vì im lặng. (B) DUMP
+// CỬA SỔ SAU ẤN GIỮ — gắn handler dùng
+// chung của ZUS làm target QUAN SÁT
+// THUẦN vào chính _zdsLongPressedGesture
+// của item (khử trùng hai lớp: soi
+// targets sẵn có của cử chỉ + sổ các cử
+// chỉ đã gắn; quan sát viên không bao
+// giờ huỷ, chặn hay sửa cử chỉ gốc);
+// khi một lần ấn giữ dòng bắt đầu
+// (trạng thái Began), hẹn đúng MỘT bản
+// dump cửa sổ sau 0.8 giây trên hàng
+// chờ chính: cây con của cửa sổ chứa
+// danh sách, sâu tối đa 4 tầng, tối đa
+// 200 view, thu vào mảng giữ tham
+// chiếu trước rồi mới ghi, cùng khuôn
+// dump của đếm ngược; nền chụp ở lần
+// xếp bố cục đầu phiên (lớp các view
+// tầng 1 của cửa sổ) — nhánh tầng 1
+// nào có lớp KHÔNG nằm trong nền thì
+// mọi dòng của nhánh mang tiền tố
+// ">>>" (menu tuỳ biến sẽ tự sáng
+// lên). (C) QUYẾT ĐỊNH TỪNG Ô — ngay
+// tại điểm quyết định mờ trong móc
+// layout: mỗi threadid một lần, tối
+// đa 12 dòng/phiên, ghi ĐÚNG các đầu
+// vào quyết định thật sự tra (threadid
+// có trong kho blurchat theo đoạn
+// không, uid có trong sổ uid không,
+// công tắc mờ tổng) kèm kết luận ("sẽ
+// phủ mờ" / "không chỉ định" / "thiếu
+// uid lẫn threadid") — chốt điểm gãy
+// giữa chỉ định và khâu vẽ. Có ba máy
+// ghi này, bản sau mới chèn mục menu
+// + sửa khâu vẽ một lần cho trúng.
 //
 // 1.4.43 — NỐI BỘ TÌM VÀO NÚT GỬI THẬT +
 // CHỐT CHẶN TRƯỚC KHI BẤM HẾT GIỜ (anh
@@ -4102,7 +4172,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.43";
+    prof[@"_version"] = @"1.4.44";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -5124,7 +5194,7 @@ static int gZUSPanelRejectLog = 0;
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.43 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.44 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -6507,6 +6577,7 @@ static char kZUSCDButtonAssoc;              // F3: nút gửi thật gắn trên
 - (void)zus_sendLockTouchUp:(UIControl *)sender;
 - (void)zus_sendLockUnlockTimer:(NSTimer *)t;
 - (void)zus_countdownTap:(UIButton *)sender;
+- (void)zus_listLongPressObserved:(UIGestureRecognizer *)gr;
 @end
 
 static ZUSFeatureHandler *ZUSFeatureHandlerShared(void) {
@@ -7581,6 +7652,8 @@ static void ZUSCountdownThreadChanged(void) {
     }
 }
 
+static void ZUSListOnRowLongPress(UIGestureRecognizer *gr); // khai báo trước (định nghĩa ở khối mờ danh sách 1.4.44 bên dưới) — điểm nổ của quan sát viên ấn giữ dòng
+
 @implementation ZUSFeatureHandler
 
 // F1 (1.4.35): mở tạm bằng theo dõi chạm trực tiếp trên
@@ -7631,6 +7704,14 @@ static void ZUSCountdownThreadChanged(void) {
         return;
     }
     ZUSCountdownStart(sender, tv, text);
+}
+
+// 1.4.44: quan sát viên ấn giữ dòng danh sách —
+// CHỈ quan sát: chuyển cho hàm pháp chứng hẹn
+// dump cửa sổ; tuyệt đối không huỷ, không chặn,
+// không sửa cử chỉ gốc của Zalo.
+- (void)zus_listLongPressObserved:(UIGestureRecognizer *)gr {
+    ZUSListOnRowLongPress(gr);
 }
 
 @end
@@ -8058,12 +8139,318 @@ static void ZUSListBlurDiscover(void) {
     }
 }
 
+// ----- 1.4.44: PHÁP CHỨNG MỜ DANH SÁCH (CHỈ
+// ghi log + quan sát — không đổi hành vi áp
+// mờ) ----- Ba máy ghi: (A) TAY CẦM — đọc
+// targets/actions của _menuGesture (ô) và
+// _zdsLongPressedGesture + _zdsPressedGesture
+// (InboxListItem) để chỉ mặt đối tượng +
+// selector mở menu; (B) DUMP CỬA SỔ SAU ẤN
+// GIỮ — gắn quan sát viên thuần vào chính
+// _zdsLongPressedGesture của item, một lần ấn
+// giữ thật nổ ra thì hẹn dump cây cửa sổ đối
+// chiếu nền mở phiên để menu tuỳ biến tự sáng
+// lên; (C) QUYẾT ĐỊNH TỪNG Ô — ghi đúng các
+// đầu vào quyết định mờ thật sự tra kèm kết
+// luận, chốt điểm gãy giữa chỉ định và vẽ.
+static NSMutableSet *gListGestureDone = nil;      // lớp ô đã đọc tay cầm (một lần/lớp/phiên)
+static NSMutableSet *gListObservedGestures = nil; // cử chỉ đã gắn quan sát viên (khử trùng theo chính cử chỉ)
+static BOOL gListAttachLogged = NO;
+static BOOL gListAttachFailLogged = NO;
+static NSSet *gListBaselineTopClasses = nil;     // lớp các view tầng 1 của cửa sổ lúc mở phiên
+static BOOL gListBaselineTaken = NO;
+static BOOL gListMenuDumpArmed = NO;             // đã hẹn dump sau ấn giữ hay chưa (một lần/phiên)
+static NSMutableSet *gListDecisionSeenSet = nil; // threadid đã ghi quyết định
+static int gListDecisionCount = 0;               // số dòng quyết định đã ghi (tối đa 12/phiên)
+
+// Đọc một biến đối tượng chứa cử chỉ theo tên
+// (đúng khuôn đọc ivar _entity của bộ phân
+// giải: kiểm tra mã hoá '@' trước,
+// object_getIvar trong @try).
+static UIGestureRecognizer *ZUSListGestureIvar(__unsafe_unretained id obj, const char *name) {
+    if (!obj || !name) return nil;
+    Ivar iv = class_getInstanceVariable([obj class], name);
+    if (!iv) return nil;
+    const char *enc = ivar_getTypeEncoding(iv);
+    if (!enc || enc[0] != '@') return nil;
+    id v = nil;
+    @try { v = object_getIvar(obj, iv); } @catch (NSException *e) {}
+    return [v isKindOfClass:[UIGestureRecognizer class]] ? (UIGestureRecognizer *)v : nil;
+}
+
+// Bóc một phần tử của mảng 'targets' của cử
+// chỉ: phần tử là đối tượng bọc riêng của
+// UIKit giữ _target + _action. Thử KVC trước,
+// hụt thì đọc thẳng ivar (action đọc theo
+// khuôn con trỏ của ZUSRewriteBoolIvar). Mọi
+// bước đều trong @try — bóc không được thì
+// trả NO, nơi gọi tự ghi rõ.
+static BOOL ZUSListWrapperTargetAction(__unsafe_unretained id w, id *targetOut, SEL *actionOut) {
+    if (targetOut) *targetOut = nil;
+    if (actionOut) *actionOut = NULL;
+    if (!w) return NO;
+    id tgt = nil;
+    @try { tgt = [w valueForKey:@"target"]; } @catch (NSException *e) {}
+    if (!tgt) {
+        Ivar iv = class_getInstanceVariable([w class], "_target");
+        if (iv) {
+            const char *enc = ivar_getTypeEncoding(iv);
+            if (enc && enc[0] == '@') { @try { tgt = object_getIvar(w, iv); } @catch (NSException *e) {} }
+        }
+    }
+    SEL act = NULL;
+    Ivar av = class_getInstanceVariable([w class], "_action");
+    if (av) {
+        @try { act = *(SEL *)((char *)(__bridge void *)w + ivar_getOffset(av)); } @catch (NSException *e) {}
+    }
+    if (!act) {
+        @try {
+            id a2 = [w valueForKey:@"action"];
+            if ([a2 isKindOfClass:[NSString class]]) act = NSSelectorFromString((NSString *)a2);
+        } @catch (NSException *e) {}
+    }
+    if (targetOut) *targetOut = tgt;
+    if (actionOut) *actionOut = act;
+    return (tgt != nil || act != NULL);
+}
+
+// Mô tả targets/actions của một cử chỉ thành
+// "LớpTarget -> selector ; ..." — cử chỉ
+// trống hay đọc không được thì nói rõ thay
+// vì im lặng.
+static NSString *ZUSListGestureDesc(UIGestureRecognizer *gr) {
+    if (!gr) return @"(không có cử chỉ)";
+    NSArray *targets = nil;
+    @try { targets = [gr valueForKey:@"targets"]; } @catch (NSException *e) {}
+    if (![targets isKindOfClass:[NSArray class]]) return @"(không đọc được targets)";
+    if (!targets.count) return @"(cử chỉ chưa có target nào)";
+    NSMutableArray *parts = [NSMutableArray array];
+    for (id w in targets) {
+        id tgt = nil;
+        SEL act = NULL;
+        ZUSListWrapperTargetAction(w, &tgt, &act);
+        [parts addObject:[NSString stringWithFormat:@"%@ -> %@", tgt ? NSStringFromClass([tgt class]) : @"(không rõ target)", act ? NSStringFromSelector(act) : @"(không rõ action)"]];
+    }
+    return [parts componentsJoinedByString:@" ; "];
+}
+
+// Cử chỉ đã có sẵn cặp (handler, selector)
+// này trong targets của chính nó chưa —
+// đường khử trùng chính của khâu gắn quan
+// sát viên.
+static BOOL ZUSListGestureHasTarget(UIGestureRecognizer *gr, __unsafe_unretained id handler, SEL sel) {
+    if (!gr || !handler || !sel) return NO;
+    NSArray *targets = nil;
+    @try { targets = [gr valueForKey:@"targets"]; } @catch (NSException *e) {}
+    if (![targets isKindOfClass:[NSArray class]]) return NO;
+    for (id w in targets) {
+        id tgt = nil;
+        SEL act = NULL;
+        ZUSListWrapperTargetAction(w, &tgt, &act);
+        if (tgt == handler && act == sel) return YES;
+    }
+    return NO;
+}
+
+// (A) TAY CẦM: mỗi lớp ô một lần mỗi phiên —
+// đọc _menuGesture của ô và
+// _zdsLongPressedGesture + _zdsPressedGesture
+// của InboxListItem con, ghi từng cặp
+// target/action. Ô chưa có InboxListItem
+// thì chờ lần xếp bố cục sau (chưa đánh dấu
+// xong).
+static void ZUSListGestureIntrospect(__unsafe_unretained id cell) {
+    if (!cell) return;
+    if (!gListGestureDone) gListGestureDone = [NSMutableSet set];
+    NSString *cn = NSStringFromClass([cell class]);
+    if ([gListGestureDone containsObject:cn]) return;
+    UIView *item = ZUSListItemViewOfCell(cell);
+    if (!item) return;
+    [gListGestureDone addObject:cn];
+    @try {
+        UIGestureRecognizer *mg = ZUSListGestureIvar(cell, "_menuGesture");
+        UIGestureRecognizer *lg = ZUSListGestureIvar(item, "_zdsLongPressedGesture");
+        UIGestureRecognizer *pg = ZUSListGestureIvar(item, "_zdsPressedGesture");
+        ZUSLog(@"mờ danh sách: tay cầm — ô %@ menuGesture → %@", cn, ZUSListGestureDesc(mg));
+        ZUSLog(@"mờ danh sách: tay cầm — ô %@ item longPress → %@", cn, ZUSListGestureDesc(lg));
+        ZUSLog(@"mờ danh sách: tay cầm — ô %@ item press → %@", cn, ZUSListGestureDesc(pg));
+    } @catch (NSException *e) {
+        ZUSLog(@"mờ danh sách: tay cầm — ô %@ đọc cử chỉ lỗi (%@)", cn, e.name);
+    }
+}
+
+// (B1) NỀN CỬA SỔ: ở lần xếp bố cục đầu
+// tiên của phiên mà ô đã thuộc một cửa sổ,
+// chụp lớp của mọi view tầng 1 của cửa sổ
+// đó — bản dump sau ấn giữ đối chiếu với
+// nền này để nhánh tầng 1 nào lạ (menu tuỳ
+// biến) tự sáng lên.
+static void ZUSListBaselineCapture(__unsafe_unretained id cell) {
+    if (gListBaselineTaken) return;
+    if (![cell isKindOfClass:[UIView class]]) return;
+    UIWindow *win = ((UIView *)cell).window;
+    if (!win) return;
+    gListBaselineTaken = YES;
+    NSMutableSet *tops = [NSMutableSet set];
+    for (UIView *s in win.subviews) [tops addObject:NSStringFromClass([s class])];
+    gListBaselineTopClasses = tops;
+    ZUSLog(@"mờ danh sách: nền cửa sổ — lớp các view tầng 1 lúc mở phiên: %@", [[tops allObjects] componentsJoinedByString:@", "]);
+}
+
+// (B2) DUMP CỬA SỔ SAU ẤN GIỮ: cây con của
+// cửa sổ chứa danh sách, sâu tối đa 4 tầng
+// từ gốc cửa sổ, tối đa 200 view — thu vào
+// mảng giữ tham chiếu trước rồi mới ghi
+// (cùng khuôn dump của đếm ngược: thụt lề
+// theo độ sâu, khung quy về cửa sổ, ẩn,
+// alpha, hậu tố cử chỉ). Mọi dòng thuộc
+// nhánh tầng 1 mà lớp của view gốc nhánh
+// KHÔNG nằm trong nền mở phiên thì mang
+// tiền tố ">>>".
+static void ZUSListDumpWindowAfterLongPress(UIWindow *win) {
+    if (!win) {
+        ZUSLog(@"mờ danh sách: dump cửa sổ sau ấn giữ dòng — không có cửa sổ");
+        return;
+    }
+    NSMutableArray *views = [NSMutableArray array];
+    NSMutableArray *depths = [NSMutableArray array];
+    NSMutableArray *branches = [NSMutableArray array];
+    NSMutableArray *stack = [NSMutableArray arrayWithObject:win];
+    NSMutableArray *dstack = [NSMutableArray arrayWithObject:@0];
+    NSMutableArray *bstack = [NSMutableArray arrayWithObject:@""];
+    while (stack.count && views.count < 200) {
+        UIView *cur = stack.lastObject;
+        [stack removeLastObject];
+        NSNumber *dep = dstack.lastObject;
+        [dstack removeLastObject];
+        NSString *br = bstack.lastObject;
+        [bstack removeLastObject];
+        [views addObject:cur];
+        [depths addObject:dep];
+        [branches addObject:br];
+        if ([dep intValue] >= 4) continue;
+        NSArray *subs = cur.subviews;
+        for (NSInteger i = (NSInteger)subs.count - 1; i >= 0; i--) {
+            UIView *s = subs[i];
+            [stack addObject:s];
+            [dstack addObject:@([dep intValue] + 1)];
+            [bstack addObject:([dep intValue] == 0 ? NSStringFromClass([s class]) : br)];
+        }
+    }
+    ZUSLog(@"mờ danh sách: dump cửa sổ sau ấn giữ dòng — %lu view (sâu tối đa 4, giới hạn 200)", (unsigned long)views.count);
+    for (NSUInteger idx = 0; idx < views.count; idx++) {
+        UIView *v = views[idx];
+        int dep = [depths[idx] intValue];
+        NSMutableString *indent = [NSMutableString string];
+        for (int k = 0; k < dep; k++) [indent appendString:@"  "];
+        CGRect wf = CGRectZero;
+        @try { wf = [v convertRect:v.bounds toView:nil]; } @catch (NSException *e) {}
+        NSMutableString *body = [NSMutableString stringWithFormat:@"%@%@ %@ ẩn=%d alpha=%.2f", indent, NSStringFromClass([v class]), NSStringFromCGRect(wf), (int)v.hidden, v.alpha];
+        if (v.gestureRecognizers.count) {
+            NSMutableArray *grs = [NSMutableArray array];
+            for (UIGestureRecognizer *g in v.gestureRecognizers) [grs addObject:NSStringFromClass([g class])];
+            [body appendFormat:@" | cử chỉ: %@", [grs componentsJoinedByString:@","]];
+        }
+        NSString *br = branches[idx];
+        BOOL mark = (br.length && gListBaselineTopClasses && ![gListBaselineTopClasses containsObject:br]);
+        ZUSLog(@"%@mờ danh sách: dump cửa sổ sau ấn giữ dòng — %@", mark ? @">>> " : @"", body);
+    }
+}
+
+// (B3) ĐIỂM NỔ CỦA QUAN SÁT VIÊN: một lần
+// ấn giữ dòng BẮT ĐẦU (trạng thái Began)
+// thì hẹn đúng MỘT bản dump sau 0.8 giây
+// trên hàng chờ chính — đủ lâu để menu
+// tuỳ biến của Zalo kịp dựng xong. Quan
+// sát viên không bao giờ huỷ, chặn hay
+// sửa cử chỉ gốc.
+static void ZUSListOnRowLongPress(UIGestureRecognizer *gr) {
+    if (!gr || gr.state != UIGestureRecognizerStateBegan) return;
+    if (gListMenuDumpArmed) return;
+    gListMenuDumpArmed = YES;
+    UIWindow *win = gr.view.window;
+    ZUSLog(@"mờ danh sách: bắt được ấn giữ dòng (cử chỉ gắn trên %@) — hẹn dump cửa sổ sau 0.8 giây", gr.view ? NSStringFromClass([gr.view class]) : @"(không rõ view)");
+    if (!win) {
+        ZUSLog(@"mờ danh sách: dump cửa sổ sau ấn giữ dòng — view của cử chỉ chưa thuộc cửa sổ nào, bỏ qua");
+        return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        ZUSListDumpWindowAfterLongPress(win);
+    });
+}
+
+// (B4) GẮN QUAN SÁT VIÊN: thêm handler
+// dùng chung của ZUSFeatureHandler làm
+// target PHỤ trên chính
+// _zdsLongPressedGesture của item — cử
+// chỉ gốc giữ nguyên mọi target sẵn có,
+// quan sát viên chỉ nghe ké. Khử trùng
+// hai lớp: soi targets sẵn có của cử chỉ
+// (đường chính) + sổ các cử chỉ đã gắn
+// của phiên.
+static void ZUSListLongPressObserverAttach(__unsafe_unretained id cell) {
+    UIView *item = ZUSListItemViewOfCell(cell);
+    if (!item) return;
+    UIGestureRecognizer *lg = ZUSListGestureIvar(item, "_zdsLongPressedGesture");
+    if (!lg) return;
+    if (!gListObservedGestures) gListObservedGestures = [NSMutableSet set];
+    if ([gListObservedGestures containsObject:lg]) return;
+    [gListObservedGestures addObject:lg];
+    @try {
+        id handler = ZUSFeatureHandlerShared();
+        SEL sel = @selector(zus_listLongPressObserved:);
+        if (ZUSListGestureHasTarget(lg, handler, sel)) {
+            if (!gListAttachLogged) {
+                gListAttachLogged = YES;
+                ZUSLog(@"mờ danh sách: quan sát viên ấn giữ đã có sẵn trên _zdsLongPressedGesture — không gắn trùng");
+            }
+            return;
+        }
+        [lg addTarget:handler action:sel];
+        if (!gListAttachLogged) {
+            gListAttachLogged = YES;
+            ZUSLog(@"mờ danh sách: đã gắn quan sát viên vào _zdsLongPressedGesture của InboxListItem — chờ anh ấn giữ một dòng");
+        }
+    } @catch (NSException *e) {
+        if (!gListAttachFailLogged) {
+            gListAttachFailLogged = YES;
+            ZUSLog(@"mờ danh sách: gắn quan sát viên ấn giữ thất bại (%@)", e.name);
+        }
+    }
+}
+
+// (C) QUYẾT ĐỊNH TỪNG Ô: ghi đúng các đầu
+// vào mà điểm quyết định mờ thật sự tra —
+// threadid có trong kho blurchat theo đoạn
+// không, uid có trong sổ uid không, công
+// tắc mờ tổng — kèm kết luận. Mỗi
+// threadid một lần, tối đa 12 dòng/phiên
+// (ô không trích được mã thì dùng khoá
+// gộp, tối đa một dòng).
+static void ZUSListLogDecision(NSString *threadid, NSString *uid, BOOL inGroupStore, BOOL inUidBook, NSString *verdict) {
+    NSString *qdKey = threadid.length ? threadid : (uid.length ? uid : @"(không mã)");
+    if (!gListDecisionSeenSet) gListDecisionSeenSet = [NSMutableSet set];
+    if ([gListDecisionSeenSet containsObject:qdKey] || gListDecisionCount >= 12) return;
+    [gListDecisionSeenSet addObject:qdKey];
+    gListDecisionCount++;
+    ZUSLog(@"mờ danh sách: quyết định ô — threadid=%@, trong kho nhóm=%d, uid=%@, trong sổ uid=%d, công tắc mờ tổng=%d, kết luận=%@",
+           threadid.length ? threadid : @"(chưa rõ)", (int)inGroupStore,
+           uid.length ? uid : @"(chưa rõ)", (int)inUidBook,
+           (int)(gEnabled && gBlurPrivate), verdict);
+}
+
 static void (*gListBlurOrigLayout)(id, SEL) = NULL;
 // 1.4.37: thân áp mờ tách thành hàm ÁP dùng chung —
 // ba lớp ô cần ba móc riêng, mỗi móc giữ orig riêng
 // của lớp mình rồi cùng chảy vào thân này. Thân áp
 // mờ giữ nguyên từng dòng so với bản cũ.
 static void ZUSListBlurLayoutApply(__unsafe_unretained id rcv) {
+    // 1.4.44: pháp chứng mờ danh sách — đọc tay cầm cử chỉ,
+    // gắn quan sát viên ấn giữ, chụp nền cửa sổ (chỉ ghi log
+    // + quan sát; hành vi áp mờ bên dưới không đổi một dòng).
+    ZUSListGestureIntrospect(rcv);
+    ZUSListLongPressObserverAttach(rcv);
+    ZUSListBaselineCapture(rcv);
     if (!gEnabled || !gBlurPrivate) {
         UIView *off = nil;
         while ((off = [(UIView *)rcv viewWithTag:0x5A55424C])) [off removeFromSuperview];
@@ -8076,6 +8463,7 @@ static void ZUSListBlurLayoutApply(__unsafe_unretained id rcv) {
         NSString *threadid = ZUSListThreadIDOfModel(model);
         NSString *keyLog = uid.length ? uid : threadid;
         if (!keyLog.length) {
+            ZUSListLogDecision(threadid, uid, NO, NO, @"thiếu uid lẫn threadid");
             UIView *stale = nil;
             while ((stale = [cell viewWithTag:0x5A55424C])) [stale removeFromSuperview];
             return;
@@ -8091,6 +8479,11 @@ static void ZUSListBlurLayoutApply(__unsafe_unretained id rcv) {
         BOOL desig = (uid.length && [gBlurUidSet containsObject:uid]) ||
                      (uid.length && ZUSPerChatBool(uid, @"blurchat")) ||
                      (threadid.length && ZUSPerChatBool(threadid, @"blurchat"));
+        // 1.4.44: ghi quyết định mờ của ô này với đúng các đầu vào vừa tra.
+        ZUSListLogDecision(threadid, uid,
+                           (threadid.length && ZUSPerChatBool(threadid, @"blurchat")),
+                           (uid.length && [gBlurUidSet containsObject:uid]),
+                           desig ? @"sẽ phủ mờ" : @"không chỉ định");
         if (!desig) {
             UIView *old = nil;
             while ((old = [cell viewWithTag:0x5A55424C])) [old removeFromSuperview];
@@ -11649,7 +12042,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.43 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.44 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];

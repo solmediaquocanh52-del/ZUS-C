@@ -1,8 +1,16 @@
-# ZUS 1.4.43 (gói com.anhdang.zalounseen)
+# ZUS 1.4.44 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.44
+
+Bản PHÁP CHỨNG cho làm mờ danh sách — chỉ thêm ghi nhật ký và quan sát, **không thay đổi hành vi nào** (anh chốt gói 2026-12-06; gửi đếm ngược đã chạy thật ở 1.4.43 và bản sửa chữ của Anonymous giữ nguyên từng dòng). Log test 1.4.43 (phiên 15:55) cho thấy phía danh sách đã đủ hết mà vẫn **0 lớp mờ**: mô hình lấy được qua `cachedItem` (cả `threadid` lẫn `uid`), móc `layoutSubviews` đã gắn lên cả ba lớp ô, đoạn của Hạnh (`213497080`) đã chỉ định mờ qua bảng — nhưng chưa một lớp mờ nào được vẽ. Và menu ấn giữ dòng **không đi qua hai cửa đã dò**: `presentViewController` trên `InboxViewController` + `showChatLabelSettingActionSheetWithLog:` gắn đủ mà **0 lần nổ** qua mọi phiên; VC danh sách cũng không khai menu ngữ cảnh UIKit. Ấn giữ dòng chạy qua cử chỉ + block riêng của chính `InboxListItem` (`_zdsLongPressedGesture` → `_onLongPressedActionHandler`) và menu là view tuỳ biến. Bản này gắn ba máy ghi:
+
+1. **Tay cầm** — ngay trong luồng xếp bố cục của ô, mỗi lớp ô một lần mỗi phiên: đọc cử chỉ `_menuGesture` của ô và `_zdsLongPressedGesture` + `_zdsPressedGesture` của `InboxListItem`, ghi từng cặp target/action của chúng (đọc mảng `targets` trong `@try`, bóc target/action khỏi đối tượng bọc một cách phòng thủ) — chỉ mặt đối tượng + selector mở menu; đọc không được cũng ghi rõ thay vì im lặng.
+2. **Dump cửa sổ sau ấn giữ** — gắn handler dùng chung của ZUS làm target **quan sát thuần** vào chính `_zdsLongPressedGesture` của item (khử trùng hai lớp: soi targets sẵn có của cử chỉ + sổ đã gắn; quan sát viên không bao giờ huỷ/sửa cử chỉ). Khi một lần ấn giữ dòng bắt đầu, hẹn đúng **một** bản dump sau 0,8 giây trên hàng chờ chính: cây con của cửa sổ chứa danh sách, sâu tối đa 4 tầng, tối đa 200 view, cùng khuôn dump của đếm ngược. Nền chụp ở lần xếp bố cục đầu phiên (lớp các view tầng 1 của cửa sổ); nhánh tầng 1 nào có lớp **không** nằm trong nền thì mọi dòng của nhánh mang tiền tố `>>>` — menu tuỳ biến sẽ tự sáng lên.
+3. **Quyết định từng ô** — ngay tại điểm quyết định mờ trong móc layout: mỗi `threadid` một lần, tối đa 12 dòng/phiên, ghi **đúng các đầu vào quyết định thật sự tra** (threadid có trong kho `blurchat` theo đoạn không, uid có trong sổ uid không, công tắc mờ tổng) kèm kết luận ("sẽ phủ mờ" / "không chỉ định" / "thiếu uid lẫn threadid") — chốt điểm gãy giữa chỉ định và khâu vẽ. Có ba máy ghi này, bản sau mới chèn mục menu + sửa khâu vẽ một lần cho trúng.
 
 ## Cập nhật 1.4.43
 
