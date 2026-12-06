@@ -1,8 +1,15 @@
-# ZUS 1.4.42 (gói com.anhdang.zalounseen)
+# ZUS 1.4.43 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.43
+
+Nối bộ tìm đếm ngược vào nút gửi thật + chốt chặn trước khi bấm hết giờ (anh chốt gói 2026-12-06 sau khi duyệt mẫu vị trí nút; điều kiện kèm theo vẫn giữ: **bản sửa chữ của Anonymous giữ nguyên** — vòng này chỉ đụng tính năng gửi đếm ngược). Dump riêng thanh nhập của 1.4.42 (phiên 14:58) đã chốt dứt điểm: thanh `KBToolbarView` **không có nút gửi riêng** — mọi nút dùng chung lớp `PromoteButton` và chung action `KBToolbarView -> toolbarDidPress:` (Zalo phân biệt nút bằng chính nút được bấm). Lúc có chữ, nút `PromoteButton` hiện hình ở rìa phải nhất (`{{336,431},{48,48}}`, alpha 1.00, icon 28×26) chính là nút mà icon của nó biến thành mũi tên gửi. Bản đếm `TypoButton` toàn cửa sổ: **đúng một bản**, nằm mép trái `{{0,431},{48,48}}`, **alpha 0.00 vĩnh viễn** — thành viên tàng hình, không bao giờ là nút gửi. Bộ tìm cũ loại `PromoteButton` (luật từ 1.4.31) nên lúc có chữ không còn ứng viên đặt được nào, phải ngã về `TypoButton` rồi bị cổng đặt nút phủ chặn — nút phủ không bao giờ đặt được ở đoạn chat chính. Bản này:
+
+1. **Nút gửi lúc có chữ = nút hiện hình phải nhất** — lõi đặt phủ hỏi trước hàm mới `ZUSFindSendButtonRightmostPlaceableIn`: chỉ loại `PickerQualityButton`, `PromoteButton` **được dự tuyển**; thắng là ứng viên **đặt được** (không ẩn, alpha ≥ 0.05, đã vào cửa sổ — đúng chuẩn 1.4.42) có **tâm-x trong cửa sổ lớn nhất**. Không có ứng viên đặt được thì ngã về bộ tìm cũ nguyên vẹn; đường mở đoạn (ô trống) giữ đúng hành vi cũ. Dòng "nút gửi được chọn" của đường này ghi hậu tố "(nút hiện hình phải nhất lúc có chữ)" kèm khung trong cửa sổ của nút thắng.
+2. **Chốt chặn trước khi bấm hết giờ** — trong `ZUSCountdownExpire`, ngay sau bước trả chữ về ô nhập và trước nhịp bấm gửi thật: kiểm lại nút gửi thật còn đặt được (không ẩn, alpha ≥ 0.05, còn trong cửa sổ) **và** ô nhập hiện còn chữ. Trượt một trong hai thì **không bấm** — chữ để nguyên trong ô nhập cho anh tự xử lý, phần dọn dẹp kết thúc như một lần huỷ (kho giữ đã xoá, số trên nút phủ đã dọn), kèm dòng log "hết giờ nhưng nút gửi không còn hợp lệ — giữ tin trong ô nhập, không bấm". Luật nhận ô (phải qua `KBChatInputComponentView`), cổng chặn đặt phủ, máy đếm/giữ/huỷ/khôi phục và bản sửa chữ của Anonymous giữ nguyên từng dòng.
 
 ## Cập nhật 1.4.42
 

@@ -1,4 +1,60 @@
-// ZUS 1.4.42 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.43 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+//
+// 1.4.43 — NỐI BỘ TÌM VÀO NÚT GỬI THẬT +
+// CHỐT CHẶN TRƯỚC KHI BẤM HẾT GIỜ (anh
+// chốt gói 2026-12-06 sau khi duyệt mẫu vị
+// trí nút; điều kiện giữ nguyên bản sửa
+// chữ của Anonymous vẫn giữ — vòng này chỉ
+// đụng tính năng gửi đếm ngược): dump
+// riêng thanh nhập của 1.4.42 (phiên
+// 14:58) chốt dứt điểm nút gửi thật của
+// Zalo 26.x: thanh KBToolbarView KHÔNG có
+// nút gửi riêng — mọi nút dùng chung lớp
+// PromoteButton và chung action
+// KBToolbarView -> toolbarDidPress: (phân
+// biệt bằng chính nút được bấm); lúc có
+// chữ, nút PromoteButton HIỆN HÌNH ở rìa
+// PHẢI nhất ({{336,431},{48,48}}, alpha
+// 1.00, icon 28x26) chính là nút mà icon
+// của nó biến thành mũi tên gửi. Đếm
+// TypoButton toàn cửa sổ: ĐÚNG MỘT bản,
+// nằm mép trái {{0,431},{48,48}}, alpha
+// 0.00 vĩnh viễn — thành viên tàng hình,
+// không bao giờ là nút gửi; bộ tìm cũ
+// loại PromoteButton nên lúc có chữ
+// không còn ứng viên đặt được nào, ngã
+// về TypoButton tàng hình rồi bị cổng
+// chặn — nút phủ không bao giờ đặt được
+// ở đoạn chat chính. Bản này: (A) NÚT
+// GỬI LÚC CÓ CHỮ = PHẢI NHẤT HIỆN HÌNH —
+// lõi đặt phủ hỏi trước hàm mới
+// ZUSFindSendButtonRightmostPlaceableIn:
+// chỉ loại PickerQualityButton,
+// PromoteButton ĐƯỢC dự tuyển; thắng là
+// ứng viên ĐẶT ĐƯỢC (không ẩn + alpha
+// >= 0.05 + đã vào cửa sổ) có tâm-x
+// trong cửa sổ lớn nhất; không có thì
+// ngã về bộ tìm cũ nguyên vẹn; đường mở
+// đoạn (ô trống) giữ đúng hành vi cũ.
+// Dòng "nút gửi được chọn" của đường này
+// ghi hậu tố "(nút hiện hình phải nhất
+// lúc có chữ)" kèm khung trong cửa sổ
+// của nút thắng. (B) CHỐT CHẶN TRƯỚC
+// KHI BẤM HẾT GIỜ — trong
+// ZUSCountdownExpire, ngay sau khi trả
+// chữ về ô và TRƯỚC nhịp bấm: kiểm lại
+// nút gửi thật còn đặt được (không ẩn,
+// alpha >= 0.05, còn trong cửa sổ) và ô
+// nhập hiện còn chữ; trượt một trong
+// hai thì KHÔNG bấm — chữ để nguyên
+// trong ô cho anh tự xử lý, phần dọn
+// dẹp kết thúc như một lần huỷ (kho giữ
+// đã xoá, số trên nút phủ đã dọn) và
+// ghi log rõ lý do. Luật nhận (phải qua
+// KBChatInputComponentView), cổng chặn
+// của khâu đặt phủ, máy đếm/giữ/huỷ và
+// bản sửa chữ của Anonymous giữ nguyên
+// từng dòng.
 //
 // 1.4.42 — LỌC HIỆN HÌNH CHO BỘ TÌM NÚT
 // GỬI + DUMP RIÊNG THANH NHẬP (anh chốt gói
@@ -4046,7 +4102,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.42";
+    prof[@"_version"] = @"1.4.43";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -5068,7 +5124,7 @@ static int gZUSPanelRejectLog = 0;
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.42 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.43 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -6633,6 +6689,68 @@ static UIButton *ZUSFindSendButtonIn(UIView *bar) {
     return chosen;
 }
 
+// 1.4.43: BỘ TÌM NÚT GỬI RIÊNG CHO TRẠNG
+// THÁI CÓ CHỮ — dump riêng thanh nhập của
+// 1.4.42 (phiên 14:58) chốt nút gửi thật
+// của Zalo 26.x: thanh KHÔNG có nút gửi
+// riêng, mọi nút dùng chung lớp
+// PromoteButton và chung action
+// KBToolbarView -> toolbarDidPress: (Zalo
+// phân biệt nút bằng chính nút được bấm).
+// Lúc có chữ, nút PromoteButton HIỆN HÌNH
+// ở rìa PHẢI nhất ({{336,431},{48,48}},
+// alpha=1.00) chính là nút mà icon của nó
+// biến thành mũi tên gửi; TypoButton chỉ
+// có ĐÚNG MỘT bản trong cửa sổ, nằm mép
+// trái, alpha=0.00 VĨNH VIỄN — không bao
+// giờ là nút gửi. Bộ tìm cũ loại
+// PromoteButton (luật từ 1.4.31) nên lúc
+// có chữ không còn ứng viên đặt được nào,
+// phải ngã về TypoButton tàng hình và bị
+// cổng chặn — đó là lý do nút phủ không
+// bao giờ đặt được ở đoạn chat chính.
+// Hàm này: chỉ loại PickerQualityButton,
+// PromoteButton ĐƯỢC dự tuyển; thắng =
+// ứng viên ĐẶT ĐƯỢC (không ẩn, alpha >=
+// 0.05, đã vào cửa sổ — đúng chuẩn của
+// 1.4.42) có TÂM-X TRONG CỬA SỔ lớn
+// nhất. Không có ứng viên đặt được thì
+// trả nil để lõi đặt phủ ngã về bộ tìm
+// cũ nguyên vẹn.
+static BOOL gCDRightmostLogged = NO;
+static UIButton *ZUSFindSendButtonRightmostPlaceableIn(UIView *bar) {
+    if (!bar) return nil;
+    NSMutableArray *buttons = [NSMutableArray array];
+    NSMutableArray *stack = [NSMutableArray arrayWithObject:bar];
+    while (stack.count) {
+        UIView *cur = stack.lastObject;
+        [stack removeLastObject];
+        if ([cur isKindOfClass:[UIButton class]]) [buttons addObject:cur];
+        for (UIView *s in cur.subviews) [stack addObject:s];
+    }
+    UIButton *best = nil;
+    CGFloat bestMidX = -1;
+    CGRect bestFrame = CGRectZero;
+    for (UIButton *b in buttons) {
+        if ([NSStringFromClass([b class]) isEqualToString:@"PickerQualityButton"]) continue;
+        if (b.hidden || b.alpha < 0.05 || !b.window) continue;
+        CGRect wf = CGRectZero;
+        @try { wf = [b convertRect:b.bounds toView:nil]; } @catch (NSException *e) { continue; }
+        CGFloat mx = CGRectGetMidX(wf);
+        if (mx > bestMidX) { bestMidX = mx; best = b; bestFrame = wf; }
+    }
+    if (best && !gCDRightmostLogged) {
+        gCDRightmostLogged = YES;
+        NSMutableArray *desc = [NSMutableArray array];
+        for (id t in best.allTargets) {
+            NSArray *acts = [best actionsForTarget:t forControlEvent:UIControlEventTouchUpInside];
+            [desc addObject:[NSString stringWithFormat:@"%@ -> %@", NSStringFromClass([t class]), [acts componentsJoinedByString:@","]]];
+        }
+        ZUSLog(@"đếm ngược: nút gửi được chọn: %@ (nút hiện hình phải nhất lúc có chữ) — khung trong cửa sổ %@, targets/actions khi chạm: %@", NSStringFromClass([best class]), NSStringFromCGRect(bestFrame), desc.count ? [desc componentsJoinedByString:@" | "] : @"(không có target nào)");
+    }
+    return best;
+}
+
 // ----- F1: khoá gửi nhầm -----
 // Đoạn được chỉ định (perChat @"locksend") + công tắc tổng:
 // phủ kín ĐÚNG thanh nhập bằng một lớp mờ có nhãn; ấn giữ 2
@@ -6799,7 +6917,17 @@ static void ZUSCountdownPlaceOverlayCore(UIView *bar, UITextView *tv) {
     if (!root) root = bar;
     if (ZUSCountdownFindOverlay()) return;
     if (!tv) tv = ZUSFindTextViewIn(bar);
-    UIButton *btn = ZUSFindSendButtonIn(bar);
+    // 1.4.43: lúc ô CÓ CHỮ, hỏi bộ tìm
+    // phải-nhất-hiện-hình TRƯỚC (nút gửi
+    // thật là PromoteButton hiện hình ở
+    // rìa phải — xem
+    // ZUSFindSendButtonRightmostPlaceableIn);
+    // nó không tìm được ứng viên đặt được
+    // thì ngã về bộ tìm cũ nguyên vẹn. Ô
+    // trống giữ đúng hành vi cũ.
+    UIButton *btn = nil;
+    if (tv && tv.text.length) btn = ZUSFindSendButtonRightmostPlaceableIn(bar);
+    if (!btn) btn = ZUSFindSendButtonIn(bar);
     if (!tv || !btn) return;
     if (btn.hidden || btn.alpha < 0.05 || !btn.window) {
         if (gCDPlaceLog < 3) {
@@ -7392,6 +7520,25 @@ static void ZUSCountdownExpire(void) {
     [overlay setTitle:nil forState:UIControlStateNormal];
     [overlay setImage:nil forState:UIControlStateNormal];
     overlay.backgroundColor = [UIColor clearColor];
+    // 1.4.43: CHỐT CHẶN TRƯỚC KHI BẤM —
+    // chữ vừa trả về ô ở trên, kiểm lại
+    // LẦN CUỐI ngay trước nhịp bấm: nút
+    // gửi thật còn ĐẶT ĐƯỢC (không ẩn,
+    // alpha >= 0.05, còn trong cửa sổ —
+    // đúng chuẩn hiện hình) VÀ ô nhập
+    // hiện còn chữ. Trượt một trong hai
+    // thì KHÔNG bấm: chữ đã trả nguyên
+    // trong ô cho anh tự xử lý, phần dọn
+    // dẹp ở trên đã xong như một lần huỷ
+    // (kho giữ đã xoá, số trên nút phủ
+    // đã dọn) — tuyệt đối không bấm bừa
+    // vào nút có thể đã đổi vai (vd ô
+    // trống thì nút phải nhất là nút
+    // micro, không phải nút gửi).
+    if (btn.hidden || btn.alpha < 0.05 || !btn.window || !tv.text.length) {
+        ZUSLog(@"đếm ngược: hết giờ nhưng nút gửi không còn hợp lệ — giữ tin trong ô nhập, không bấm");
+        return;
+    }
     dispatch_async(dispatch_get_main_queue(), ^{
         [btn sendActionsForControlEvents:UIControlEventTouchUpInside];
     });
@@ -11502,7 +11649,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.42 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.43 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];
