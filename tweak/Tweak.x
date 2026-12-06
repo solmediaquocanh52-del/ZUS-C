@@ -1,6 +1,42 @@
-// ZUS 1.4.54 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.55 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
 //
 //
+// 1.4.55 — SỔ HUY HIỆU TIN CHỮ: CHẶN
+// MÃ RÁC "0" + DỌN MÃ RÁC ĐÃ LƯU (anh
+// duyệt 2026-12-06 23:29): log máy thật
+// 1.4.54 (ZUS12, phiên 23:06:41) chốt
+// huy hiệu đỏ dính lên MỌI tin — dòng
+// ghi sổ ghi đúng mã "0" ("đã ghi sổ
+// huy hiệu tin chữ 0", khôi phục cũng
+// "id=0"): khâu bóc mã ở cửa thu hồi
+// cho tin của chính anh sập về 0, mã
+// rác lọt vào sổ bền RecalledTextIds
+// .plist, và lúc hiển thị rất nhiều
+// entity cũng bóc ra "0" nên tra sổ
+// khớp khắp nơi. Tin đến khôi phục
+// mang mã thật 13 số (8565753618831,
+// 8566385844323), không sao; việc giữ
+// nội dung khi thu hồi không phụ
+// thuộc mã nên không tin nào mất. Bản
+// này chỉ thêm CHỐT HỢP LỆ trong đúng
+// ba hàm của sổ huy hiệu tin chữ (mã
+// phải là chuỗi số dài ≥ 6 ký tự,
+// không toàn số 0): ghi sổ — rác thì
+// bỏ, không ghi đĩa; tra sổ — rác thì
+// trả KHÔNG dù sổ có chứa; nạp sổ —
+// quét bỏ mọi mã rác đã lỡ lưu, ghi
+// lại file sạch và log "đã dọn <n> mã
+// rác" một lần. Chuỗi trích mã dùng
+// chung (bóc vỏ / entity / mã viết-
+// lại), hàm huy hiệu, mọi đường media,
+// logic khôi phục và toàn bộ phần còn
+// lại giữ nguyên bộ code 1.4.54. Giới
+// hạn nói trước: tin tự thu hồi nào
+// bóc mã ra "0" thì nội dung vẫn được
+// giữ nguyên nhưng tạm chưa có huy
+// hiệu — muốn gắn cả những tin đó
+// phải lấy mã từ phía item như kho
+// đang dùng, để vòng sau nếu anh cần.
 // 1.4.54 — TIN CHỮ ĐÃ THU HỒI MANG
 // HUY HIỆU ĐỎ, BONG BÓNG SẠCH (anh
 // duyệt 2026-12-06 22:52 — yêu cầu cứng
@@ -5315,7 +5351,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.54";
+    prof[@"_version"] = @"1.4.55";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -6344,7 +6380,7 @@ static void ZUSListScheduleVisibleReapply(void);
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.54 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.55 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -13917,7 +13953,47 @@ static BOOL ZUSRewriteIsRecordedMedia(id obj) {
 // chữ khôi phục thành công ở cửa thu hồi được ghi
 // mã vào đây; móc hiển thị tra sổ này để gắn huy
 // hiệu đỏ cho bong bóng tin chữ như với media.
+// 1.4.55: CHẶN MÃ RÁC + DỌN SỔ — log máy
+// thật 1.4.54 (ZUS12) chốt mã ghi sổ là
+// đúng chuỗi "0": khâu bóc mã ở cửa thu
+// hồi cho tin của chính mình sập về 0
+// (object bọc MessageId / khoá dự phòng
+// cho 0, các nhánh NSNumber của bộ bóc
+// vỏ không có chốt chống 0), mã "0" lọt
+// vào sổ bền, và lúc hiển thị rất nhiều
+// entity cũng bóc ra "0" nên tra sổ
+// khớp khắp nơi — huy hiệu đỏ dính lên
+// mọi tin. Mã rác này có từ trước
+// 1.4.54 nhưng vô hại (chỉ làm khoá lưu
+// chữ); 1.4.54 là bản đầu lấy nó ra
+// quyết định gắn huy hiệu. Bản này thêm
+// chốt hợp lệ (chuỗi số, dài ≥ 6 ký tự,
+// không toàn số 0) ngay trong ba hàm
+// của sổ này: ghi — rác thì bỏ; tra —
+// rác thì trả KHÔNG; nạp — quét bỏ mã
+// rác đã lưu, ghi lại file sạch + log
+// một lần. Chuỗi trích mã dùng chung
+// (bóc vỏ / entity / mã viết-lại) và
+// mọi nơi dùng khác giữ nguyên từng
+// dòng — chốt CHỈ nằm trong sổ này.
 static NSMutableSet *gRewriteTextIds = nil;
+
+// 1.4.55: mã hợp lệ cho sổ huy hiệu tin
+// chữ — mã thật của Zalo là chuỗi số
+// dài (13 chữ số); "0", "", "000000",
+// mã ngắn hay lẫn ký tự lạ đều là rác.
+static BOOL ZUSRewriteTextIdValid(NSString *mid) {
+    if (![mid isKindOfClass:[NSString class]]) return NO;
+    NSUInteger n = mid.length;
+    if (n < 6) return NO;
+    BOOL anyNonZero = NO;
+    for (NSUInteger i = 0; i < n; i++) {
+        unichar c = [mid characterAtIndex:i];
+        if (c < '0' || c > '9') return NO;
+        if (c != '0') anyNonZero = YES;
+    }
+    return anyNonZero;
+}
 
 static void ZUSRewriteLoadTextIds(void) {
     static dispatch_once_t once;
@@ -13926,12 +14002,23 @@ static void ZUSRewriteLoadTextIds(void) {
         @try {
             NSArray *arr = [NSArray arrayWithContentsOfFile:[ZUSRewriteStoreFolder() stringByAppendingPathComponent:@"RecalledTextIds.plist"]];
             for (id v in arr) if ([v isKindOfClass:[NSString class]]) [gRewriteTextIds addObject:v];
+            // 1.4.55: dọn mã rác đã lỡ lưu (điển
+            // hình "0" của 1.4.54) ngay trong lần
+            // nạp này; có dọn thì ghi lại file
+            // sạch + log một lần.
+            NSMutableArray *junk = [NSMutableArray array];
+            for (NSString *v in gRewriteTextIds) if (!ZUSRewriteTextIdValid(v)) [junk addObject:v];
+            if (junk.count) {
+                [gRewriteTextIds removeObjectsInArray:junk];
+                [[gRewriteTextIds allObjects] writeToFile:[ZUSRewriteStoreFolder() stringByAppendingPathComponent:@"RecalledTextIds.plist"] atomically:YES];
+                ZUSLog(@"viết-lại: sổ huy hiệu tin chữ đã dọn %lu mã rác", (unsigned long)junk.count);
+            }
         } @catch (NSException *e) {}
     });
 }
 
 static void ZUSRewriteRecordTextId(NSString *mid) {
-    if (!mid.length) return;
+    if (!ZUSRewriteTextIdValid(mid)) return; // 1.4.55: mã rác ("0"…) thì không ghi sổ
     ZUSRewriteLoadTextIds();
     @synchronized (gRewriteTextIds) {
         if ([gRewriteTextIds containsObject:mid]) return;
@@ -13943,7 +14030,7 @@ static void ZUSRewriteRecordTextId(NSString *mid) {
 
 static BOOL ZUSRewriteIsRecordedText(id obj) {
     NSString *mid = ZUSRewriteMessageId(obj);
-    if (!mid.length) return NO;
+    if (!ZUSRewriteTextIdValid(mid)) return NO; // 1.4.55: mã rác thì coi như không có trong sổ
     ZUSRewriteLoadTextIds();
     @synchronized (gRewriteTextIds) {
         return [gRewriteTextIds containsObject:mid];
@@ -15111,7 +15198,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.54 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.55 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];

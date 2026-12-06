@@ -1,8 +1,23 @@
-# ZUS 1.4.54 (gói com.anhdang.zalounseen)
+# ZUS 1.4.55 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.55
+
+Bản SỔ HUY HIỆU TIN CHỮ — CHẶN MÃ RÁC "0" + DỌN MÃ RÁC ĐÃ LƯU, theo hướng anh duyệt 2026-12-06 23:29 (giữ nguyên bộ code hoàn chỉnh của 1.4.54 từng dòng — đếm ngược, logic 45 cửa chặn, kho thu hồi + cất sớm tin đi, toàn bộ làm mờ danh sách, pháp chứng 1.4.51, và lớp viết-lại ngoài đúng ba hàm của sổ huy hiệu tin chữ).
+
+Xuất phát điểm từ máy thật 1.4.54 (log ZUS12, phiên 23:06:41): anh báo huy hiệu đỏ `Đã thu hồi` hiện lên **mọi** tin nhắn. Log chốt nguyên nhân tận gốc: dòng ghi sổ ghi đúng mã `"0"` (`đã ghi sổ huy hiệu tin chữ 0`; các dòng khôi phục cũng `id=0`). Khâu bóc mã ở cửa thu hồi cho tin của chính anh sập về 0 (object bọc `MessageId` / khoá dự phòng cho 0, các nhánh `NSNumber` của bộ bóc vỏ `ZUSVaultUnwrapID` không có chốt chống 0), mã rác `"0"` lọt vào sổ bền `RecalledTextIds.plist`; tới lượt hiển thị, rất nhiều entity cũng bóc ra `"0"` nên phép tra sổ khớp khắp nơi. Tin đến khôi phục mang mã thật 13 số (`8565753618831`, `8566385844323`) và không bị ảnh hưởng; việc giữ nội dung khi thu hồi **không phụ thuộc mã** nên không tin nào bị mất — lỗi chỉ nằm ở khâu gắn huy hiệu mà 1.4.54 mới đưa vào.
+
+Một điểm việc duy nhất, nằm gọn trong ba hàm của sổ huy hiệu tin chữ (`ZUSRewriteLoadTextIds` / `ZUSRewriteRecordTextId` / `ZUSRewriteIsRecordedText`):
+
+- **Chốt hợp lệ** `ZUSRewriteTextIdValid`: mã chỉ hợp lệ khi là chuỗi số thuần ASCII, dài ≥ 6 ký tự, và không toàn số 0. `"0"`, `""`, `"000000"`, mã ngắn hay lẫn ký tự lạ đều là rác.
+- **Ghi sổ**: mã rác thì bỏ ngay, không ghi tập, không ghi đĩa.
+- **Tra sổ**: mã trích ra là rác thì trả KHÔNG ngay, dù sổ có chứa nó hay không.
+- **Nạp sổ**: sau khi nạp, quét bỏ mọi mã rác đã lỡ lưu từ các bản trước; có dọn thì ghi lại `RecalledTextIds.plist` sạch và log một lần `viết-lại: sổ huy hiệu tin chữ đã dọn <n> mã rác`. Khâu dọn chạy trong cùng `dispatch_once` của lần nạp, kỷ luật `@synchronized` trên chính tập giữ nguyên.
+
+Chuỗi trích mã dùng chung (`ZUSVaultUnwrapID` / `ZUSVaultEntityID` / `ZUSRewriteMessageId`), hàm huy hiệu `ZUSRewriteApplyBadge`, mọi đường media (sổ/ghi/hiển thị/provider), logic khôi phục và toàn bộ phần còn lại **không đổi một dòng**. Giới hạn nói trước: tin tự thu hồi nào bóc mã ra `"0"` thì nội dung vẫn được giữ nguyên nhưng tạm chưa có huy hiệu (không có mã thật để đối chiếu) — muốn gắn cả những tin đó phải lấy mã từ phía item như kho thu hồi đang dùng, để vòng sau nếu anh cần.
 
 ## Cập nhật 1.4.54
 
