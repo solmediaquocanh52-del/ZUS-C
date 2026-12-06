@@ -1,8 +1,15 @@
-# ZUS 1.4.41 (gói com.anhdang.zalounseen)
+# ZUS 1.4.42 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.42
+
+Lọc hiện hình cho bộ tìm nút gửi đếm ngược + dump riêng thanh nhập (anh chốt gói 2026-12-06, kèm điều kiện: **bản sửa chữ của Anonymous giữ nguyên** — vòng này chỉ đụng bộ tìm nút gửi và chẩn đoán đếm ngược). Pháp chứng của 1.4.41 (phiên 14:37) đã chốt term chặn khâu đặt nút phủ: nút `TypoButton` được chọn có **alpha=0.00, chưa vào cửa sổ nào, khung nằm ở gốc toạ độ {{0,0},{48,48}}** — nó là **bản ma** (bản mẫu/rời), cổng chặn nó là đúng, lỗi nằm ở khâu chọn vớ phải bản ma. Dump lúc mở đoạn cũng chốt thanh nhập khi trống chỉ có `HPGrowingTextView` + `TypoButton` + `PromoteButton` ×4 — không có nút gửi riêng. Nhưng dump toàn cụm lúc có chữ **không chạm được `KBToolbarView`** (giới hạn 220 view bị `KBContentView` + các ô chọn ảnh ăn hết) và tên action in trống vì hỏi gộp `UIControlEventAllEvents`. Bản này:
+
+1. **Bộ tìm nút gửi có chuẩn "đặt được"** — ứng viên chỉ tính khi không ẩn, alpha ≥ 0.05 **và đã vào cửa sổ** (đúng ba term mà cổng chặn của khâu đặt phủ vẫn đòi). Ưu tiên ứng viên đặt được ở rìa phải nhất; không có ứng viên đặt được thì ngã về đúng lựa chọn cũ (công thức dự phòng không đổi để log còn đối chiếu được). Dòng dò nút nay in cả alpha + có cửa sổ của từng ứng viên; dòng "nút gửi được chọn" ghi rõ đường thắng: "chọn theo lọc hiện hình" hoặc "chọn dự phòng (không ứng viên hiện hình)". Tập lớp ứng viên, hai lớp bị loại (`PromoteButton`, `PickerQualityButton`) và cổng chặn của khâu đặt phủ giữ nguyên.
+2. **Dump riêng thanh nhập + đếm TypoButton** — mỗi phiên một lần ở lần có chữ đầu tiên, ngay trước khi đặt phủ: chỉ dump cây của `KBToolbarView` (tối đa 150 view, cùng khuôn dump cụm: thụt lề theo độ sâu, khung quy về cửa sổ, ẩn, alpha, bộ nhận diện cử chỉ) nhưng in targets/actions **hỏi riêng từng sự kiện** (chạm nhả / chạm xuống / đổi trị) — cách hỏi mà dòng "nút gửi được chọn" đã chứng minh in đúng tên selector trên máy. Kèm **đếm mọi `TypoButton` trong cửa sổ** của ô nhập: tổng số + khung/ẩn/alpha của từng bản (tối đa 6) — chốt dứt điểm có TypoButton thật nào đang sống ngoài bản ma hay không. Hai bản dump toàn cụm của 1.4.41 giữ nguyên.
 
 ## Cập nhật 1.4.41
 
