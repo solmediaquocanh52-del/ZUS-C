@@ -1,4 +1,43 @@
-// ZUS 1.4.38 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.39 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+//
+// 1.4.39 — HAI VIỆC TỪ LOG TEST 1.4.38 (phiên
+// duy nhất 12:46, 1.201 dòng; anh chốt gói
+// 2026-12-06): (1) ĐẾM NGƯỢC — BỎ NEO HẲN:
+// cả hai neo của 1.4.38 đều trượt trên máy —
+// lúc gõ bàn phím đang dựng, thanh nhập bị
+// nhấc lên theo bàn phím nên bộ tìm thanh từ
+// vc.view (kiểm tra hình học sát đáy) trả
+// nil, ô phân giải ra trống; và cụm nhập
+// KBChatInputComponentView / KBToolbarView
+// là cụm BÁM THEO BÀN PHÍM, chuỗi superview
+// của ô nhập không đi qua vc.view nên phép
+// "nằm trong đoạn đang mở" cũng hụt → 0 lần
+// nhận, 0 lần đặt phủ. Nay nhận ô khi cổng
+// mở + đang có đoạn chat mở + đối tượng là
+// UITextView + leo tổ tiên của CHÍNH ô đó
+// gặp khung mà cây con cho ra nút gửi —
+// khung đó là thanh của ô; đặt phủ theo cặp
+// (thanh, ô) qua một lõi chung, gốc đặt là
+// superview của thanh và được ghi vào
+// gCDRootView, mọi tra/dọn nút phủ đi qua
+// một hàm tìm chung (vc.view + gCDRootView).
+// Kèm log chuỗi tổ tiên của ô nhập (1
+// lần/phiên) và cột "nhận ô này" thay cột
+// "khớp" trong nhật ký 6 lần bắn đầu. (2)
+// MỜ DANH SÁCH — ĐỌC THẲNG threadid TỪ MÔ
+// HÌNH: 1.4.38 đã lấy được mô hình qua
+// cachedItem (lớp UXInboxMessageCellItem)
+// nhưng trích mã vẫn trượt vì property
+// thật tên 'threadid' (thường) trong khi
+// lưới khoá hỏi 'threadId' (hoa I). Nay
+// đọc 'threadid' bằng msgSend có kiểm tra
+// mã hoá (nhận NSString lẫn NSNumber);
+// mô hình có 'entity' thì chạy bộ trích
+// mã entity sẵn có (ZUSVaultEntityID) lấy
+// uid đoạn 1-1. Đối chỉ định theo hai
+// khoá riêng: threadid ↔ cờ blurchat theo
+// đoạn, uid ↔ sổ uid; dòng log mỗi ô in
+// cả threadid lẫn uid.
 //
 // 1.4.38 — BA VIỆC TỪ LOG TEST 1.4.37 (418.354
 // dòng, ~34 phiên; anh chốt gói 2026-12-06):
@@ -3891,7 +3930,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.38";
+    prof[@"_version"] = @"1.4.39";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -4913,7 +4952,7 @@ static int gZUSPanelRejectLog = 0;
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.38 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.39 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -6283,6 +6322,7 @@ static NSString *gCDThread = nil;           // F3: đoạn của tin đang giữ
 static __weak UIButton *gCDOverlay = nil;   // F3: nút phủ đang hiển thị số
 static __weak UITextView *gCDTextView = nil; // F3: ô nhập của tin đang giữ
 static __weak UIButton *gCDRealButton = nil; // F3: nút gửi thật gần nhất
+static __weak UIView *gCDRootView = nil;     // F3 (1.4.39): gốc view đang chứa nút phủ — thanh nhập bám theo bàn phím nên gốc không còn là vc.view
 static id gCDObserverToken = nil;           // F3: token quan sát đổi chữ trong ô nhập
 static id gCDObserverTokenF = nil;          // 1.4.37: token quan sát đổi chữ của UITextField
 static BOOL gCDObserverArmed = NO;          // F3: đã đăng ký quan sát hay chưa
@@ -6576,31 +6616,38 @@ static void ZUSCountdownExpire(void); // khai báo trước — bộ đếm gọ
 // đã có chữ — lúc chưa hiện thì chờ thông báo đổi chữ trong
 // ô nhập để đặt lại, xem ZUSInstallCountdownObserver).
 static int gCDPlaceLog = 0;
-static void ZUSCountdownPlaceOverlay(UIViewController *vc) {
-    if (!gEnabled || !gSendCountdown) return;
-    UIView *root = vc.view;
-    if (!root) return;
-    if ([root viewWithTag:0x5A554344]) return;
-    UIView *bar = ZUSFindInputBar(vc);
-    // 1.4.38: ưu tiên Ô GÕ THẬT đã qua kiểm chứng
-    // "nằm trong đoạn đang mở" ở ZUSCountdownNoteFired
-    // (cất ở gCDTextView): thanh dò được mà KHÔNG chứa
-    // nó (log 1.4.37: ô trong thanh dò được là ô mồi
-    // luôn trống) thì leo cây tổ tiên của chính ô gõ
-    // thật tới khung nào có nút gửi để lấy làm thanh.
-    UITextView *tv = nil;
-    if (gCDTextView && gCDTextView.window && [gCDTextView isDescendantOfView:root]) {
-        if (bar && [gCDTextView isDescendantOfView:bar]) {
-            tv = gCDTextView;
-        } else {
-            UIView *anc = gCDTextView.superview;
-            while (anc && anc != root) {
-                if (ZUSFindSendButtonIn(anc)) { bar = anc; tv = gCDTextView; break; }
-                anc = anc.superview;
-            }
-        }
+
+// 1.4.39: tìm nút phủ đếm ngược đang hiện — hỏi CẢ
+// vc.view LẪN gốc gCDRootView. Từ vòng này nút phủ
+// sống trên gốc của thanh nhập (thanh bám theo bàn
+// phím, xem ZUSCountdownNoteFired) nên không nhất
+// thiết còn nằm trong cây view của màn hình chat;
+// mọi chỗ tra "đã đặt phủ chưa" và dọn phủ đều qua
+// hàm này để không đặt trùng và dọn không sót.
+static UIView *ZUSCountdownFindOverlay(void) {
+    UIViewController *vc = gFeatureChatVC;
+    if (vc.view) {
+        UIView *ov = [vc.view viewWithTag:0x5A554344];
+        if (ov) return ov;
     }
+    if (gCDRootView) {
+        UIView *ov = [gCDRootView viewWithTag:0x5A554344];
+        if (ov) return ov;
+    }
+    return nil;
+}
+
+// 1.4.39: LÕI đặt nút phủ từ một cặp (thanh, ô nhập)
+// đã chốt — gốc đặt là superview của thanh (dự
+// phòng: chính thanh), khung nút phủ quy về gốc đó,
+// gốc được ghi vào gCDRootView để các lần tra/dọn
+// sau tìm thấy. Thân đặt giữ nguyên từng dòng so
+// với bản cũ (vốn đặt trên vc.view).
+static void ZUSCountdownPlaceOverlayCore(UIView *bar, UITextView *tv) {
     if (!bar) return;
+    UIView *root = bar.superview;
+    if (!root) root = bar;
+    if (ZUSCountdownFindOverlay()) return;
     if (!tv) tv = ZUSFindTextViewIn(bar);
     UIButton *btn = ZUSFindSendButtonIn(bar);
     if (!tv || !btn) return;
@@ -6623,11 +6670,44 @@ static void ZUSCountdownPlaceOverlay(UIViewController *vc) {
         objc_setAssociatedObject(ov, &kZUSCDButtonAssoc, btn, OBJC_ASSOCIATION_ASSIGN);
         [root addSubview:ov];
         gCDOverlay = ov; gCDTextView = tv; gCDRealButton = btn;
+        gCDRootView = root;
         ZUSLog(@"đếm ngược: đã đặt nút phủ — nút gửi thật %@ (%@), ô nhập %@",
                NSStringFromClass([btn class]), btn.currentImage ? @"có icon" : @"chỉ chữ", NSStringFromClass([tv class]));
     } @catch (NSException *e) {
         ZUSLog(@"đếm ngược: lỗi đặt nút phủ: %@", e.name);
     }
+}
+
+// Đường cũ (lúc màn hình chat hiện lên): thanh dò
+// từ vc.view bằng ZUSFindInputBar, ô nhập ưu tiên
+// ô gõ thật đã cất — nay chỉ còn là bước CHUẨN BỊ
+// cặp (thanh, ô) rồi giao cho lõi dùng chung ở
+// trên, để sổ sách nút phủ (gốc, tag) là một mối.
+static void ZUSCountdownPlaceOverlay(UIViewController *vc) {
+    if (!gEnabled || !gSendCountdown) return;
+    UIView *root = vc.view;
+    if (!root) return;
+    if (ZUSCountdownFindOverlay()) return;
+    UIView *bar = ZUSFindInputBar(vc);
+    // 1.4.38: ưu tiên Ô GÕ THẬT đã qua kiểm chứng
+    // "nằm trong đoạn đang mở" ở ZUSCountdownNoteFired
+    // (cất ở gCDTextView): thanh dò được mà KHÔNG chứa
+    // nó (log 1.4.37: ô trong thanh dò được là ô mồi
+    // luôn trống) thì leo cây tổ tiên của chính ô gõ
+    // thật tới khung nào có nút gửi để lấy làm thanh.
+    UITextView *tv = nil;
+    if (gCDTextView && gCDTextView.window && [gCDTextView isDescendantOfView:root]) {
+        if (bar && [gCDTextView isDescendantOfView:bar]) {
+            tv = gCDTextView;
+        } else {
+            UIView *anc = gCDTextView.superview;
+            while (anc && anc != root) {
+                if (ZUSFindSendButtonIn(anc)) { bar = anc; tv = gCDTextView; break; }
+                anc = anc.superview;
+            }
+        }
+    }
+    ZUSCountdownPlaceOverlayCore(bar, tv);
 }
 
 // 1.4.35: bộ kích hoạt đếm ngược xây lại TOÀN CỤC. Bộ
@@ -6644,6 +6724,7 @@ static void ZUSCountdownPlaceOverlay(UIViewController *vc) {
 // đang mở thì bỏ qua. Cổng công tắc giữ nguyên như cũ.
 static int gCDFireLog = 0;
 static int gCDRawFireLog = 0;
+static BOOL gCDTopoLogged = NO;   // 1.4.39: đã ghi chuỗi tổ tiên của ô nhập ở lần nhận đầu tiên hay chưa
 // 1.4.37: đường xử lý CHUNG cho cả hai thông báo đổi
 // chữ (UITextView + UITextField). Log 1.4.36: bộ
 // quan sát UITextView lắp đủ hai phiên mà 0 dòng bắn
@@ -6662,48 +6743,40 @@ static int gCDRawFireLog = 0;
 // thay vì sửa nửa vời vào bộ máy đã chốt).
 static void ZUSCountdownNoteFired(NSNotification *note) {
     BOOL gate = gEnabled && gSendCountdown;
-    UIViewController *vc = gFeatureChatVC;
-    UITextView *cur = nil;
-    BOOL matched = NO;
-    BOOL needMatch = (gCDRawFireLog < 6) || gate;
-    if (needMatch && vc && vc.view.window) {
-        cur = ZUSCountdownResolveTextView(nil);
-        matched = cur && note.object == (id)cur;
+    // 1.4.39: LUẬT CHẤP NHẬN KHÔNG NEO — log 1.4.38
+    // (phiên duy nhất 12:46) cho thấy CẢ HAI neo của
+    // bản trước đều trượt: lúc gõ là bàn phím đang
+    // dựng, thanh nhập bị nhấc lên theo bàn phím nên
+    // bộ tìm thanh từ vc.view (kiểm tra hình học sát
+    // đáy) trả nil — ô phân giải ra trống, dòng "ô
+    // mồi" còn không in được; và cụm nhập
+    // KBChatInputComponentView / KBToolbarView là
+    // cụm BÁM THEO BÀN PHÍM, chuỗi superview của ô
+    // nhập không hề đi qua vc.view nên phép "nằm
+    // trong đoạn đang mở" cũng hụt — 0 lần nhận, 0
+    // lần đặt phủ. Nay bỏ cả hai neo: nhận ô khi
+    // cổng mở + đang có đoạn chat mở (mã đoạn khác
+    // trống) + đối tượng là UITextView + leo tổ
+    // tiên của CHÍNH ô đó gặp một khung mà cây con
+    // của nó cho ra nút gửi (ZUSFindSendButtonIn) —
+    // khung đó là THANH của ô. Không đụng vc.view,
+    // không ZUSFindInputBar, không so địa chỉ nữa.
+    UITextView *tv = nil;
+    UIView *bar = nil;
+    if (gate && gZUSCurrentThreadID.length && [note.object isKindOfClass:[UITextView class]]) {
+        UITextView *obj = (UITextView *)note.object;
+        for (UIView *anc = obj.superview; anc; anc = anc.superview) {
+            if (ZUSFindSendButtonIn(anc)) { bar = anc; break; }
+        }
+        if (bar) tv = obj;
     }
+    BOOL accepted = (tv != nil);
     if (gCDRawFireLog < 6) {
         gCDRawFireLog++;
-        ZUSLog(@"đếm ngược: thông báo %@ nổ lần %d — đối tượng lớp %@, cổng (bật=%d, đếm ngược=%d), khớp ô nhập đoạn đang mở=%d",
-               note.name, gCDRawFireLog, note.object ? NSStringFromClass([note.object class]) : @"(nil)", (int)gEnabled, (int)gSendCountdown, (int)matched);
+        ZUSLog(@"đếm ngược: thông báo %@ nổ lần %d — đối tượng lớp %@, cổng (bật=%d, đếm ngược=%d), nhận ô này=%d",
+               note.name, gCDRawFireLog, note.object ? NSStringFromClass([note.object class]) : @"(nil)", (int)gEnabled, (int)gSendCountdown, (int)accepted);
     }
-    if (!gate) return;
-    if (!vc || !vc.view.window) return;
-    if ([vc.view viewWithTag:0x5A554344]) return;
-    // 1.4.38: LUẬT CHẤP NHẬN MỚI — hết so địa chỉ với
-    // ô phân giải từ thanh nhập (log 1.4.37: ô đó là
-    // ô mồi luôn trống, "khớp" = 0 ở MỌI lần bắn nên
-    // tính năng chết hẳn). Đối tượng của thông báo là
-    // UITextView NẰM TRONG cây view của đoạn đang mở
-    // (leo superview bắt gặp vc.view) thì nhận CHÍNH
-    // NÓ làm ô nhập: cất vào gCDTextView (bộ phân
-    // giải vốn ưu tiên ô này) rồi chạy đường cũ.
-    UITextView *tv = nil;
-    if (cur && note.object == (id)cur) {
-        tv = cur;
-    } else if ([note.object isKindOfClass:[UITextView class]]) {
-        UITextView *obj = (UITextView *)note.object;
-        if (cur) {
-            static int gCDDecoyLog = 0;
-            if (gCDDecoyLog < 3) {
-                gCDDecoyLog++;
-                ZUSLog(@"đếm ngược: ô tìm theo thanh là %@ (dài chữ %lu), ô gõ thật là %@",
-                       NSStringFromClass([cur class]), (unsigned long)cur.text.length, NSStringFromClass([obj class]));
-            }
-        }
-        for (UIView *sv = obj; sv; sv = sv.superview) {
-            if (sv == vc.view) { gCDTextView = obj; tv = obj; break; }
-        }
-    }
-    if (!tv) {
+    if (!accepted) {
         if ([note.object isKindOfClass:[UITextField class]]) {
             static int gCDFieldLog = 0;
             if (gCDFieldLog < 3) {
@@ -6713,15 +6786,29 @@ static void ZUSCountdownNoteFired(NSNotification *note) {
         }
         return;
     }
+    gCDTextView = tv;
+    // 1.4.39: một lần mỗi phiên — ghi toàn bộ chuỗi
+    // tổ tiên của ô nhập vừa được nhận (từ cửa sổ
+    // xuống tới ô) để chốt ô nhập của Zalo sống ở
+    // đâu trong cây view.
+    if (!gCDTopoLogged) {
+        gCDTopoLogged = YES;
+        NSMutableArray *chain = [NSMutableArray array];
+        for (UIView *sv = tv; sv; sv = sv.superview) [chain insertObject:NSStringFromClass([sv class]) atIndex:0];
+        ZUSLog(@"đếm ngược: chuỗi tổ tiên ô nhập — %@", [chain componentsJoinedByString:@" > "]);
+    }
+    if (ZUSCountdownFindOverlay()) return;
     if (tv.text.length > 0) {
         if (gCDFireLog < 6) {
             gCDFireLog++;
             ZUSLog(@"đếm ngược: ô nhập của đoạn đang mở đổi chữ (có chữ) lần %d — dò cây nút gửi và thử đặt nút phủ", gCDFireLog);
         }
-        ZUSCountdownPlaceOverlay(vc);
-    } else if (gCDProbeEmptyLog < 3) {
-        ZUSFindSendButtonIn(ZUSFindInputBar(vc));
+        ZUSCountdownPlaceOverlayCore(bar, tv);
     }
+    // Ô được nhận mà đang trống: chưa đặt phủ. Nhật
+    // ký dò nút đã chạy ngay trong lúc leo tổ tiên
+    // tìm thanh (bên trong ZUSFindSendButtonIn) nên
+    // không cần dò lại ở đây như bản cũ.
 }
 
 static void ZUSInstallCountdownObserver(void) {
@@ -6932,7 +7019,7 @@ static void ZUSChatFeaturesOnAppear(__unsafe_unretained id self) {
     if (gEnabled && gSendCountdown) {
         @try { ZUSCountdownPlaceOverlay(vc); } @catch (NSException *e) { ZUSLog(@"đếm ngược: lỗi đặt nút phủ: %@", e.name); }
     } else if (!gCDTimer) {
-        UIView *ov = [vc.view viewWithTag:0x5A554344];
+        UIView *ov = ZUSCountdownFindOverlay();
         if (ov) [ov removeFromSuperview];
     }
 }
@@ -7091,12 +7178,77 @@ static id ZUSListModelOfCell(__unsafe_unretained id cell) {
     return v;
 }
 
+// 1.4.39: đọc property 'threadid' của mô hình
+// bằng msgSend có kiểm tra mã hoá (bài học #54:
+// getter không đối số, trả đối tượng). Log
+// 1.4.38: mô hình lấy được qua cachedItem (lớp
+// UXInboxMessageCellItem) treo sẵn property
+// 'threadid' (dump biến in rõ) nhưng lưới khoá
+// của ZUSListUidOfModel hỏi 'threadId' (hoa I)
+// nên không với tới — uid ra "(chưa rõ)" ở mọi
+// ô. Nhận cả NSString lẫn NSNumber (stringValue).
+static NSString *ZUSListThreadIDOfModel(__unsafe_unretained id model) {
+    if (!model) return nil;
+    SEL s = NSSelectorFromString(@"threadid");
+    if (![model respondsToSelector:s]) return nil;
+    Method m = class_getInstanceMethod([model class], s);
+    const char *enc = m ? method_getTypeEncoding(m) : NULL;
+    if (!enc || (enc[0] != '@' && enc[0] != '#')) return nil;
+    if (method_getNumberOfArguments(m) != 2) return nil;
+    id v = nil;
+    @try { v = ((id (*)(id, SEL))objc_msgSend)(model, s); } @catch (NSException *e) {}
+    if ([v isKindOfClass:[NSString class]] && [(NSString *)v length]) return (NSString *)v;
+    if ([v isKindOfClass:[NSNumber class]]) {
+        NSString *sv = [(NSNumber *)v stringValue];
+        if (sv.length) return sv;
+    }
+    return nil;
+}
+
+// 1.4.39: lấy đối tượng 'entity' đi cùng mô hình
+// (dump biến 1.4.38: UXInboxMessageCellItem có cả
+// property 'entity' lẫn ivar '_entity') — getter
+// có kiểm tra mã hoá trước, hụt thì đọc thẳng
+// ivar _entity khi ivar là object.
+static id ZUSListEntityOfModel(__unsafe_unretained id model) {
+    if (!model) return nil;
+    SEL s = NSSelectorFromString(@"entity");
+    if ([model respondsToSelector:s]) {
+        Method m = class_getInstanceMethod([model class], s);
+        const char *enc = m ? method_getTypeEncoding(m) : NULL;
+        if (enc && (enc[0] == '@' || enc[0] == '#') && method_getNumberOfArguments(m) == 2) {
+            id v = nil;
+            @try { v = ((id (*)(id, SEL))objc_msgSend)(model, s); } @catch (NSException *e) {}
+            if (v) return v;
+        }
+    }
+    Ivar iv = class_getInstanceVariable([model class], "_entity");
+    if (iv) {
+        const char *enc = ivar_getTypeEncoding(iv);
+        if (enc && enc[0] == '@') {
+            id v = nil;
+            @try { v = object_getIvar(model, iv); } @catch (NSException *e) {}
+            if (v) return v;
+        }
+    }
+    return nil;
+}
+
 static NSString *ZUSListUidOfModel(__unsafe_unretained id model) {
     if (!model || !gListIDSels) return nil;
     for (NSString *k in gListIDSels) {
         id v = nil;
         @try { v = [model valueForKey:k]; } @catch (NSException *e) {}
         NSString *s = ZUSVaultUnwrapID(v);
+        if (s.length) return s;
+    }
+    // 1.4.39: lưới khoá trực tiếp trượt thì ngã về
+    // entity đi cùng mô hình — chạy bộ trích mã
+    // entity sẵn có (ZUSVaultEntityID) để lấy uid
+    // của đoạn 1-1.
+    id entity = ZUSListEntityOfModel(model);
+    if (entity) {
+        NSString *s = ZUSVaultEntityID(entity);
         if (s.length) return s;
     }
     return nil;
@@ -7231,9 +7383,10 @@ static void ZUSListBlurDiscover(void) {
                 continue;
             }
             NSString *uid = ZUSListUidOfModel(model);
+            NSString *threadid = ZUSListThreadIDOfModel(model);
             NSString *name = ZUSListNameOfModel(model);
-            ZUSLog(@"mờ danh sách: ô %lu — mô hình qua '%@' (lớp %@), uid=%@, tên dài %lu ký tự", (unsigned long)ci, gListLastRoute ?: @"?", NSStringFromClass([model class]), uid ?: @"(chưa rõ)", (unsigned long)name.length);
-            if (uid.length && !gListCellClassName) gListCellClassName = [NSStringFromClass([cell class]) copy];
+            ZUSLog(@"mờ danh sách: ô %lu — mô hình qua '%@' (lớp %@), threadid=%@, uid=%@, tên dài %lu ký tự", (unsigned long)ci, gListLastRoute ?: @"?", NSStringFromClass([model class]), threadid ?: @"(chưa rõ)", uid ?: @"(chưa rõ)", (unsigned long)name.length);
+            if ((uid.length || threadid.length) && !gListCellClassName) gListCellClassName = [NSStringFromClass([cell class]) copy];
         }
         // 1.4.35: tiện đường dò luôn cửa menu của chính
         // màn hình danh sách này (chỉ ghi log — khối menu).
@@ -7263,7 +7416,9 @@ static void ZUSListBlurLayoutApply(__unsafe_unretained id rcv) {
         UIView *cell = (UIView *)rcv;
         id model = ZUSListModelOfCell(rcv);
         NSString *uid = ZUSListUidOfModel(model);
-        if (!uid.length) {
+        NSString *threadid = ZUSListThreadIDOfModel(model);
+        NSString *keyLog = uid.length ? uid : threadid;
+        if (!keyLog.length) {
             UIView *stale = nil;
             while ((stale = [cell viewWithTag:0x5A55424C])) [stale removeFromSuperview];
             return;
@@ -7271,13 +7426,20 @@ static void ZUSListBlurLayoutApply(__unsafe_unretained id rcv) {
         // 1.4.34: chỉ định nhận cả hai sổ như trong đoạn chat —
         // sổ uid người chỉ định (đoạn 1-1) HOẶC cờ blurchat
         // theo đoạn (nhóm) trong kho perChat.
-        BOOL desig = [gBlurUidSet containsObject:uid] || ZUSPerChatBool(uid, @"blurchat");
+        // 1.4.39: hai khoá đi RIÊNG — threadid (đọc
+        // thẳng từ mô hình) đối cờ blurchat theo
+        // đoạn, uid đối sổ uid; khoá uid vẫn đối
+        // thêm blurchat như bản trước cho các mô
+        // hình mà lưới khoá trả về mã đoạn.
+        BOOL desig = (uid.length && [gBlurUidSet containsObject:uid]) ||
+                     (uid.length && ZUSPerChatBool(uid, @"blurchat")) ||
+                     (threadid.length && ZUSPerChatBool(threadid, @"blurchat"));
         if (!desig) {
             UIView *old = nil;
             while ((old = [cell viewWithTag:0x5A55424C])) [old removeFromSuperview];
             if (gListBlurSkipLog < 10) {
                 gListBlurSkipLog++;
-                ZUSLog(@"mờ danh sách: ô %@ — không được chỉ định, bỏ qua (lần %d)", uid, gListBlurSkipLog);
+                ZUSLog(@"mờ danh sách: ô %@ — không được chỉ định, bỏ qua (lần %d)", keyLog, gListBlurSkipLog);
             }
             return;
         }
@@ -7322,7 +7484,7 @@ static void ZUSListBlurLayoutApply(__unsafe_unretained id rcv) {
         if (!preview) {
             if (gListBlurDecisionLog < 10) {
                 gListBlurDecisionLog++;
-                ZUSLog(@"mờ danh sách: ô uid %@ ĐÃ chỉ định nhưng chưa tìm thấy nhãn xem trước (lần %d)", uid, gListBlurDecisionLog);
+                ZUSLog(@"mờ danh sách: ô uid %@ ĐÃ chỉ định nhưng chưa tìm thấy nhãn xem trước (lần %d)", keyLog, gListBlurDecisionLog);
             }
             return;
         }
@@ -7338,7 +7500,7 @@ static void ZUSListBlurLayoutApply(__unsafe_unretained id rcv) {
         [preview addSubview:ov];
         if (gListBlurDecisionLog < 10) {
             gListBlurDecisionLog++;
-            ZUSLog(@"mờ danh sách: ô uid %@ — PHỦ MỜ nhãn xem trước, khung %@ trong ô (lần %d)", uid, NSStringFromCGRect([preview convertRect:preview.bounds toView:cell]), gListBlurDecisionLog);
+            ZUSLog(@"mờ danh sách: ô uid %@ — PHỦ MỜ nhãn xem trước, khung %@ trong ô (lần %d)", keyLog, NSStringFromCGRect([preview convertRect:preview.bounds toView:cell]), gListBlurDecisionLog);
         }
     } @catch (NSException *e) {}
 }
@@ -10830,7 +10992,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.38 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.39 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];

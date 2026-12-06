@@ -1,8 +1,15 @@
-# ZUS 1.4.38 (gói com.anhdang.zalounseen)
+# ZUS 1.4.39 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.39
+
+Hai việc từ log test 1.4.38 (phiên duy nhất 12:46, 1.201 dòng; anh chốt gói 2026-12-06):
+
+1. **Đếm ngược — bỏ neo hẳn** — cả hai neo của 1.4.38 đều trượt trên máy: lúc gõ, bàn phím đang dựng nên thanh nhập bị nhấc lên theo bàn phím, bộ tìm thanh từ `vc.view` (kiểm tra hình học sát đáy) trả nil và ô phân giải ra trống; đồng thời cụm nhập `KBChatInputComponentView` / `KBToolbarView` là cụm bám theo bàn phím, chuỗi `superview` của ô nhập không đi qua `vc.view` nên phép "nằm trong đoạn đang mở" cũng hụt → 0 lần nhận, 0 lần đặt nút phủ. Nay nhận ô khi cổng mở + đang có đoạn chat mở + đối tượng là `UITextView` + leo tổ tiên của chính ô đó gặp khung mà cây con cho ra nút gửi (khung đó là thanh của ô). Đặt nút phủ theo cặp (thanh, ô) qua một lõi chung: gốc đặt là `superview` của thanh, ghi vào `gCDRootView`, và mọi tra/dọn nút phủ đi qua một hàm tìm chung (`vc.view` + `gCDRootView`) nên không đặt trùng, dọn không sót. Kèm log chuỗi tổ tiên của ô nhập (1 lần/phiên) và cột "nhận ô này" thay cột "khớp" trong nhật ký 6 lần bắn đầu.
+2. **Mờ danh sách — đọc thẳng `threadid` từ mô hình** — 1.4.38 đã lấy được mô hình qua `cachedItem` (lớp `UXInboxMessageCellItem`) nhưng trích mã vẫn trượt: property thật tên `threadid` (thường) trong khi lưới khoá hỏi `threadId` (hoa I). Nay đọc `threadid` bằng `msgSend` có kiểm tra mã hoá (nhận cả `NSString` lẫn `NSNumber`); mô hình có `entity` thì chạy bộ trích mã entity sẵn có (`ZUSVaultEntityID`) để lấy uid đoạn 1-1. Đối chỉ định theo hai khoá riêng: `threadid` ↔ cờ `blurchat` theo đoạn, `uid` ↔ sổ uid; dòng log mỗi ô in cả `threadid` lẫn `uid`.
 
 ## Cập nhật 1.4.38
 
