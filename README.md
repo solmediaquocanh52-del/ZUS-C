@@ -1,8 +1,16 @@
-# ZUS 1.4.52 (gói com.anhdang.zalounseen)
+# ZUS 1.4.53 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.53
+
+Bản KHÉP KÍN TỰ THU HỒI TIN CHỮ, theo hướng anh duyệt 2026-12-06 22:15 (ngoại lệ duy nhất chạm lớp viết-lại, đúng một nhánh của nó; mọi thứ khác giữ nguyên bộ code hoàn chỉnh của 1.4.52 từng dòng — đếm ngược, logic 45 cửa chặn, kho thu hồi + cất sớm tin đi của 1.4.52, toàn bộ làm mờ danh sách, pháp chứng 1.4.51 — ngoài hai bucket dưới đây không đổi một dòng).
+
+Chẩn đoán từ code ở vòng 1.4.52: cửa `UndoChatProcessor.updateUndoMessageContent:` của lớp viết-lại **cố ý cho qua tin tự thu hồi** ngay đầu hàm `ZUSRewriteUpdateUndo` — `ZUSRewriteOwnRecall(entity)` đúng thì gọi gốc và trả về, trước mọi logic khôi phục ("Tin do CHÍNH mình thu hồi: để Zalo xử lý như gốc"). Log máy thật ZUS11 (phiên 21:16:47) khớp: cửa chạy hai lần lúc 21:22:15 và 21:23:27 với cờ tự thu hồi = 1, media = 0 — và cả hai bong bóng đều chỉ còn thẻ, mất nội dung, vì lệnh thu hồi được áp thật. Phía tin đến thì luồng khôi phục vốn đã chạy đúng từ 1.4.34: nội dung gốc + `\n[Tin nhắn đã bị thu hồi]`.
+
+Phần việc duy nhất: sửa đúng nhánh tự thu hồi đó — tự thu hồi **media vẫn cho qua như cũ** (gọi gốc, trả về); tự thu hồi **tin chữ** thì không gọi gốc ở nhánh nữa mà **chảy tiếp xuống luồng khôi phục chung**: cùng thứ tự nguồn nội dung gốc (`originTextRecallMsg` → kho riêng `ZUS.rewrite.original.<mid>` của lớp viết-lại → chữ hiện tại của entity — ngay tại cửa, trước khi gốc chạy, vẫn là nguyên văn), cùng thẻ, cùng nuốt lệnh thu hồi, cùng sổ chống xử lý lặp của lớp viết-lại. Dự phòng an toàn **có sẵn trong luồng chung**: không bóc được mã tin, hoặc không xác định được nội dung gốc nào (mọi nguồn đều rỗng/dòng thu hồi), thì gọi gốc để Zalo xử lý như cũ — đường khôi phục không bao giờ ghi bong bóng rỗng hay chỉ-có-thẻ. Khôi phục thành công cho tin tự thu hồi ghi dòng riêng `viết-lại: đã giữ bong bóng tin TỰ thu hồi (id=…)`; dòng log chạy cửa sẵn có (vốn đã ghi cờ tự thu hồi) giữ nguyên. Chuỗi nay khép kín cả hai phía: gửi → cất sớm (1.4.52) → thu hồi → bong bóng ở nguyên + thẻ đỏ.
 
 ## Cập nhật 1.4.52
 

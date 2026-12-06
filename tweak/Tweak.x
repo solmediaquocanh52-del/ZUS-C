@@ -1,6 +1,45 @@
-// ZUS 1.4.52 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.53 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
 //
 //
+// 1.4.53 — TỰ THU HỒI TIN CHỮ CŨNG GIỮ
+// BONG BÓNG (anh duyệt 2026-12-06 22:15
+// — ngoại lệ duy nhất chạm lớp viết-lại,
+// đúng một nhánh của nó; mọi thứ khác
+// giữ nguyên bộ code hoàn chỉnh của
+// 1.4.52: đếm ngược, logic 45 cửa, kho
+// thu hồi + cất sớm tin đi, toàn bộ làm
+// mờ danh sách, pháp chứng 1.4.51):
+// chẩn đoán từ code ở vòng 1.4.52 — cửa
+// UndoChatProcessor.updateUndoMessage-
+// Content: của lớp viết-lại cố ý CHO
+// QUA tin tự thu hồi ngay đầu hàm
+// ZUSRewriteUpdateUndo (ZUSRewriteOwn-
+// Recall đúng thì gọi gốc và trả về,
+// trước mọi logic khôi phục), nên tin
+// mình tự thu hồi chỉ còn thẻ mà mất
+// nội dung (log ZUS11: cửa chạy lúc
+// 21:22:15 và 21:23:27, cờ tự thu hồi=1,
+// media=0). Bản này sửa đúng nhánh đó:
+// tự thu hồi MEDIA vẫn cho qua như cũ;
+// tự thu hồi TIN CHỮ thì không gọi gốc
+// ở nhánh nữa mà chảy tiếp xuống luồng
+// khôi phục chung — cùng thứ tự nguồn
+// nội dung gốc (originTextRecallMsg →
+// kho riêng ZUS.rewrite.original của
+// lớp viết-lại → chữ hiện tại của
+// entity, lúc ở cửa vẫn là nguyên văn),
+// cùng thẻ "\n[Tin nhắn đã bị thu hồi]",
+// cùng nuốt lệnh thu hồi. Dự phòng an
+// toàn có sẵn trong luồng chung: không
+// bóc được nội dung gốc nào thì gọi gốc
+// để Zalo xử lý như cũ — không bao giờ
+// ghi bong bóng rỗng hay chỉ-có-thẻ.
+// Khôi phục thành công cho tin tự thu
+// hồi ghi dòng riêng "đã giữ bong bóng
+// tin TỰ thu hồi". Chuỗi nay khép kín
+// cả hai phía: gửi → cất sớm (1.4.52)
+// → thu hồi → bong bóng ở nguyên + thẻ
+// đỏ. Mọi thứ khác giữ nguyên 1.4.52.
 // 1.4.52 — KHO THU HỒI CẤT CẢ TIN ĐI
 // (anh duyệt 2026-12-06 21:58; giữ nguyên
 // bộ code hoàn chỉnh của 1.4.51 — đếm
@@ -5226,7 +5265,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.52";
+    prof[@"_version"] = @"1.4.53";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -6255,7 +6294,7 @@ static void ZUSListScheduleVisibleReapply(void);
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.52 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.53 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -13909,8 +13948,17 @@ static void ZUSRewriteUpdateUndo(id rcv, SEL _cmd, id entity) {
             if (gRewriteOrigUpdateUndo) gRewriteOrigUpdateUndo(rcv, _cmd, entity);
             return;
         }
-        // Tin do CHÍNH mình thu hồi: để Zalo xử lý như gốc.
-        if (ZUSRewriteOwnRecall(entity)) {
+        // 1.4.53: tin do CHÍNH mình thu hồi — MEDIA vẫn
+        // để Zalo xử lý như gốc (ngoài phạm vi vòng này);
+        // tin CHỮ thì không gọi gốc ở đây nữa mà chảy tiếp
+        // xuống luồng khôi phục chung ở dưới: cùng thứ tự
+        // nguồn nội dung, cùng thẻ, cùng nuốt lệnh thu
+        // hồi. Luồng chung đã có sẵn dự phòng an toàn —
+        // không bóc được nội dung gốc nào thì tự gọi gốc
+        // như cũ, nên đường khôi phục không bao giờ ghi
+        // bong bóng rỗng hay chỉ-có-thẻ.
+        BOOL zusRWSelfRecall = ZUSRewriteOwnRecall(entity);
+        if (zusRWSelfRecall && ZUSRewriteIsMediaEntity(entity)) {
             if (gRewriteOrigUpdateUndo) gRewriteOrigUpdateUndo(rcv, _cmd, entity);
             return;
         }
@@ -13979,6 +14027,10 @@ static void ZUSRewriteUpdateUndo(id rcv, SEL _cmd, id entity) {
         @synchronized (ZUSRewriteProcessedLock()) { [gRewriteProcessedIds addObject:mid]; } // 1.4.47: ghi sổ trong khoá
         static int tlog = 0;
         if (tlog++ < 10) ZUSLog(@"viết-lại: đã giữ bong bóng tin chữ %@", mid);
+        if (zusRWSelfRecall) {
+            static int slog = 0;
+            if (slog++ < 10) ZUSLog(@"viết-lại: đã giữ bong bóng tin TỰ thu hồi (id=%@)", mid);
+        }
     } @catch (NSException *e) {
         if (gRewriteOrigUpdateUndo) gRewriteOrigUpdateUndo(rcv, _cmd, entity);
     }
@@ -14941,7 +14993,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.52 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.53 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];
