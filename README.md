@@ -1,8 +1,17 @@
-# ZUS 1.4.60 (gói com.anhdang.zalounseen)
+# ZUS 1.4.61 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.61
+
+Pháp chứng cửa thay thế item — CHỈ GHI LOG, không đổi hành vi (giữ nguyên bộ code hoàn chỉnh của 1.4.60 ngoài đúng hai khâu ghi log):
+
+- Log máy thật của 1.4.60 (ZUS18, phiên 12:40, tự thu hồi 12:42:57 mã 8569602033932): chuỗi cửa chạy thông lần nữa (giữ tin ngay tại cửa thu hồi có log, cửa ghi DB nhả theo phán quyết + ghi sổ hai mã, lượt gắn huy hiệu có chạy cho một tin cũ) nhưng tin vẫn biến mất — khâu giữ ở cửa parser chạy 0 lần cả phiên: sau thu hồi, item không quay lại cửa parser trong trạng thái đã thu hồi. Giả thuyết "mọi lần dựng lại tin đều qua cửa parser" đã chết; Zalo dựng lại item hiển thị từ hàng dữ liệu qua một đường khác, và khâu khôi phục ở lượt hiển thị im lặng tới phiên thứ ba liên tiếp.
+- Điểm pháp chứng 1 — cửa thay thế item: móc viết-lại ở BaseChatTVC.provider:didUndoItem:replaceByNewItem: đã gắn từ 1.4.26 (thân móc hiện chỉ nuốt undo ở tầng hiển thị cho media đã ghi sổ, còn lại cho gốc chạy nguyên — với tin chữ là đường cho-qua thuần tuý) nhưng chưa bao giờ ghi một lần chạy. Bản này ghi một dòng "pháp chứng thay thế:" mỗi lần cửa nổ, chạy trước mọi quyết định của móc: mã item cũ + mã item mới (chuỗi trích mã phía item của pháp chứng, qua chốt hợp lệ), trạng thái chữ của hai entity (độ dài + có phải dòng thu hồi + 30 ký tự đầu), cờ isMessageUndoOrDelete của item mới, bản sao theo mã item mới có trong tầm tay hay không (kho riêng → kho thu hồi, ghi rõ nguồn) và chữ item mới có bằng bản sao không. Chỉ đọc phòng thủ, không ghi gì, không đổi giá trị trả về.
+- Điểm pháp chứng 2 — im lặng phía hiển thị: ở cuối nhánh tin chữ của móc hiển thị (sau khâu khôi phục C và lượt gắn huy hiệu), tin có mã hợp lệ đã ghi sổ huy hiệu mà trên ô vẫn không có viên đỏ (tìm theo tag 0x5A555242 trong cây con của ô, đúng cách móc tái dùng vẫn tìm) thì ghi một dòng "pháp chứng hiển thị:" cho mỗi mã trong phiên, kèm trạng thái chữ entity (placeholder / bằng bản sao / khác) và có bản sao hay không — để biết lưới hiển thị đang nhìn thấy trạng thái nào khi nó im lặng.
+- Mọi cơ chế của 1.4.60 — giữ tin tại cửa thu hồi, phán quyết chuyển tay + cửa ghi DB, giữ tin ở cửa parser, lượt gắn huy hiệu, khâu khôi phục C — giữ nguyên từng dòng; media, đếm ngược, làm mờ danh sách, kho thu hồi, Anonymous giữ nguyên. Kết quả pháp chứng của bản này quyết định vòng sau có xây ở cửa thay thế hay không.
 
 ## Cập nhật 1.4.60
 
