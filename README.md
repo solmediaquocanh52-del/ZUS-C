@@ -1,8 +1,17 @@
-# ZUS 1.4.57 (gói com.anhdang.zalounseen)
+# ZUS 1.4.58 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.58
+
+Cơ chế C (lai) cho tin chữ — thu hồi thật trong dữ liệu Zalo + hiện bản sao bằng ghi vào entity lúc hiển thị (anh chốt cách C 2026-12-07 08:00–08:01):
+
+- Log máy thật của 1.4.57 (ZUS15, phiên 07:02) chốt cả hai điểm sửa của 1.4.57 đều không kích hoạt: cửa ghi cơ sở dữ liệu vẫn "ĐÃ CHẶN" lúc 07:03:07 và không có dòng "nhả cửa ghi DB" nào trong phiên; khâu thay chữ trên nhãn bong bóng chạy 0 lần.
+- Điểm sửa 1 — cửa ghi DB: chẩn đoán từ code cho thấy cửa này do ZUSHook5 phục vụ (bảng trắng argc=5 → bộ phân phối chọn ZUSHook5; log lắp móc trên máy thật xác nhận đã móc, enc v56@0:8@16q24q32q40@?48), và cổng ngoài chắc chắn đã qua — cửa bị chặn qua đúng nhánh active ở cuối ZUSHook5, khâu nhả cửa parser cùng cổng (active + công tắc viết-lại) đã chạy cùng phiên lúc 07:02:23. Nhánh nhả của 1.4.57 vì vậy chết ở một trong hai chốt trong không có dòng log nào: phép so con trỏ self == (id)NSClassFromString(@"UndoChatProcessor"), hoặc nhánh entity (tham số 1 rỗng / bộ phân loại media trả media / lỗi bị @catch nuốt im lặng). Bản này viết lại nhánh nhả tại đúng ZUSHook5: khớp lớp nhận theo đúng bản chất hàm class (self là đối tượng Class — khớp khi bằng con trỏ HOẶC bằng tên lớp), giữ nguyên cổng và phân loại tin chữ bằng bộ phân loại của cửa viết-lại trên entity, và thêm log đánh giá MỘT LẦN mỗi phiên — "chống thu hồi C: cửa ghi DB — đã đánh giá (kết quả=…, lý do=…)" — để log máy thật sau kết án được đúng chốt. Media ở cửa này giữ nguyên chặn.
+- Điểm sửa 2 — hiển thị: xoá hẳn khâu săn nhãn/thay chữ trên nhãn (hàm tìm nhãn bong bóng bị gỡ) — bằng chứng dump 1.4.51 cho thấy nhãn chữ chính không có khung thật trong ô tại thời điểm hiển thị. Thay bằng cơ chế C: tại lượt hiển thị, tin chữ đang ở trạng thái thu hồi (chữ entity là dòng thu hồi, hoặc cờ isMessageUndoOrDelete trên item bật mà có bản sao và chữ hiện tại khác bản sao) thì ghi nội dung gốc vào entity trong bộ nhớ theo đúng kỷ luật ghi có điều kiện 1.4.35 (chỉ ghi khi chữ thật sự đổi, xoá mentionString/rtfString, set needUpdateSize khi đổi để ô tự đo lại) — Zalo tự vẽ lại bong bóng từ entity nên cỡ bong bóng và định dạng do Zalo lo. Nguồn bản sao như 1.4.57: kho riêng của lớp viết-lại trước, hụt thì kho thu hồi. Ghi xong ghi mã vào sổ huy hiệu tin chữ ngay tại chỗ + gắn viên đỏ "Đã thu hồi" bằng đúng hàm sẵn có. Ghi chỉ ở bộ nhớ, ZUS không ghi gì xuống dữ liệu bền: tắt tweak mở lại, tin hiện đúng dòng thu hồi mặc định mà Zalo đã ghi thật.
+- Media và mọi tính năng khác — đếm ngược, làm mờ danh sách, kho thu hồi, Anonymous, cửa parser tin chữ đã nhả ở 1.4.56, khâu cất-bản-sao-rồi-gọi-gốc ở cửa viết-lại, hàm đọc kho 1.4.57 — giữ nguyên 1.4.57.
 
 ## Cập nhật 1.4.57
 
