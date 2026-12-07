@@ -1,4 +1,39 @@
-// ZUS 1.4.62 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.63 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+//
+//
+// 1.4.63 — MƯỢT HƠN KHI BẬT LOG:
+// GHI LOG ĐỆM BẤT ĐỒNG BỘ ("cách
+// 1" anh chốt 2026-12-07): giữ
+// nguyên 100% bộ code hoàn chỉnh
+// của 1.4.62 — CHỈ thay ruột
+// đường ống ghi log. Trước đây
+// mỗi dòng log là một lần mở
+// file–ghi–đóng đồng bộ ngay
+// trên luồng gọi, nên bật "Ghi
+// log gỡ lỗi" là mở chat bị
+// khựng (file từng phình tới
+// ~60MB). Nay mọi dòng log được
+// đẩy vào một hàng đợi nối tiếp
+// riêng rồi xả xuống file theo
+// đợt (đủ 50 dòng hoặc ~0,3 giây
+// kể từ dòng chờ lâu nhất), app
+// vào nền / sắp thoát cũng xả
+// đệm; quá 2000 dòng đang chờ
+// thì bỏ dòng log mới chứ không
+// bắt máy chờ; file bị khống
+// chế ~5MB (giữ ~4MB mới nhất).
+// Nội dung + định dạng từng dòng
+// log giữ nguyên, mọi điểm gọi
+// không đổi một chữ, mọi cơ chế
+// (45 cửa, chống thu hồi cơ chế
+// A, đếm ngược, làm mờ danh
+// sách, kho thu hồi, Anonymous)
+// không đổi một dòng — đối chiếu
+// diff chỉ có vùng ghi log +
+// phiên bản. Đánh đổi duy nhất:
+// app sập cứng bất ngờ có thể
+// mất tối đa ~0,3 giây dòng log
+// lũ cuối chưa kịp xả.
 //
 //
 // 1.4.62 — THỐNG NHẤT MỘT LẦN:
@@ -2598,6 +2633,94 @@ static NSString *gLogPath = nil;
 static id gLogLock = nil;
 static NSDateFormatter *gLogFmt = nil;
 
+// 1.4.63 — ghi log qua hàng đợi đệm bất đồng bộ ("cách 1" anh chốt
+// 2026-12-07): CHỈ đổi đường ghi, nội dung + định dạng từng dòng log
+// giữ nguyên 100%, mọi điểm gọi không đổi một chữ. Trước đây mỗi
+// dòng là một lần mở file–ghi–đóng ngay trên luồng gọi (mở một đoạn
+// chat là vài chục lần chờ đĩa đồng bộ; file từng phình tới ~60MB
+// vẫn chậm dù cơ chế đã chuẩn). Nay ZUSLog định dạng dòng như cũ
+// rồi ĐẨY vào một hàng đợi nối tiếp riêng (mẫu hàng đợi kho 1.4.47)
+// và trở về ngay — luồng gọi không bao giờ chờ đĩa, không bao giờ
+// bị khoá. Khâu xả chạy trên chính hàng đợi đó, ghi theo ĐỢT (đủ 50
+// dòng chờ, hoặc ~0,3 giây kể từ dòng chờ lâu nhất): mở file một
+// lần, ghi nối cả đợt, đóng — chi phí tính theo đợt, không theo
+// dòng; mở–ghi–đóng theo đợt (thay vì giữ tay cầm file mở sẵn) để
+// trang Nhật ký xoá file giữa chừng thì đợt sau tự tạo lại file,
+// không nuốt log vào file đã bị gỡ tên. Quá 2000 dòng đang chờ thì
+// bỏ dòng mới tới (đếm số đã bỏ, ghi một dòng chú thích ở đợt xả
+// kế) — thà mất log chứ không làm chậm máy. File vượt ~5MB thì cắt
+// đầu file ngay trên hàng đợi, giữ ~4MB mới nhất, cắt ở ranh giới
+// dòng. %ctor đăng ký xả đệm khi app vào nền / sắp thoát nên cửa
+// sổ mất log khi app bị treo chỉ còn tối đa ~0,3 giây dòng lũ.
+// Các biến đệm bên dưới CHỈ được chạm trên hàng đợi log.
+static NSMutableArray *gLogPending = nil;
+static NSUInteger gLogDropped = 0;
+static BOOL gLogFlushArmed = NO;
+static id gLogBgObserver = nil;
+static id gLogTermObserver = nil;
+
+static dispatch_queue_t ZUSLogQueue(void) {
+    static dispatch_queue_t q = NULL;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        q = dispatch_queue_create("com.anhdang.zus.log", DISPATCH_QUEUE_SERIAL);
+    });
+    return q;
+}
+
+// Chạy TRÊN hàng đợi log: xả toàn bộ dòng đang chờ trong một lần mở
+// file, rồi khống chế dung lượng file nếu đã vượt ~5MB.
+static void ZUSLogFlushNow(void) {
+    gLogFlushArmed = NO;
+    if (!gLogPending.count && !gLogDropped) return;
+    NSMutableString *batch = [NSMutableString string];
+    if (gLogDropped) {
+        [batch appendFormat:@"%@ (đã bỏ %lu dòng log do quá tải)\n", [gLogFmt stringFromDate:[NSDate date]], (unsigned long)gLogDropped];
+        gLogDropped = 0;
+    }
+    for (NSString *l in gLogPending) [batch appendString:l];
+    [gLogPending removeAllObjects];
+    if (!batch.length || !gLogPath) return;
+    NSData *data = [batch dataUsingEncoding:NSUTF8StringEncoding];
+    NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:gLogPath];
+    if (h) { [h seekToEndOfFile]; [h writeData:data]; [h closeFile]; }
+    else {
+        [[NSFileManager defaultManager] createFileAtPath:gLogPath contents:nil attributes:nil];
+        h = [NSFileHandle fileHandleForWritingAtPath:gLogPath];
+        if (h) { [h writeData:data]; [h closeFile]; }
+        else [batch writeToFile:gLogPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    }
+    NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:gLogPath error:nil];
+    if ([attrs fileSize] > 5ULL * 1024 * 1024) {
+        NSData *all = [NSData dataWithContentsOfFile:gLogPath];
+        NSUInteger keep = 4UL * 1024 * 1024;
+        if (all.length > keep) {
+            NSUInteger cut = all.length - keep;
+            const unsigned char *bytes = all.bytes;
+            while (cut < all.length && bytes[cut - 1] != '\n') cut++;
+            if (cut < all.length) [[all subdataWithRange:NSMakeRange(cut, all.length - cut)] writeToFile:gLogPath atomically:YES];
+        }
+    }
+}
+
+// Chạy TRÊN hàng đợi log: hẹn xả sau ~0,3 giây nếu chưa có hẹn nào.
+// Block hẹn chỉ gọi hàm xả, không tự bắt chính nó (AGENTS #13).
+static void ZUSLogScheduleFlush(void) {
+    if (gLogFlushArmed) return;
+    gLogFlushArmed = YES;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), ZUSLogQueue(), ^{
+        ZUSLogFlushNow();
+    });
+}
+
+// Đẩy một yêu cầu xả vào hàng đợi (cho thông báo app vào nền / sắp
+// thoát đăng ký ở %ctor): không chờ, không khoá luồng gọi.
+static void ZUSLogRequestFlush(void) {
+    dispatch_async(ZUSLogQueue(), ^{
+        ZUSLogFlushNow();
+    });
+}
+
 static void ZUSLog(NSString *fmt, ...) {
     if (!gDebug) return;
     va_list ap; va_start(ap, fmt);
@@ -2606,11 +2729,13 @@ static void ZUSLog(NSString *fmt, ...) {
     NSLog(@"[ZUS] %@", msg);
     if (!gLogPath || !gLogLock) return;
     NSString *line = [NSString stringWithFormat:@"%@ %@\n", [gLogFmt stringFromDate:[NSDate date]], msg];
-    @synchronized (gLogLock) {
-        NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:gLogPath];
-        if (h) { [h seekToEndOfFile]; [h writeData:[line dataUsingEncoding:NSUTF8StringEncoding]]; [h closeFile]; }
-        else [line writeToFile:gLogPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
-    }
+    dispatch_async(ZUSLogQueue(), ^{
+        if (!gLogPending) gLogPending = [NSMutableArray array];
+        if (gLogPending.count >= 2000) { gLogDropped++; return; }
+        [gLogPending addObject:line];
+        if (gLogPending.count >= 50) ZUSLogFlushNow();
+        else ZUSLogScheduleFlush();
+    });
 }
 
 // ---------------- 1.4.26: cầu nối cho các module gộp ----------------
@@ -5762,7 +5887,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.62";
+    prof[@"_version"] = @"1.4.63";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -6791,7 +6916,7 @@ static void ZUSListScheduleVisibleReapply(void);
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.62 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.63 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -15581,6 +15706,11 @@ static void ZUSShowActivationPopup(void) {
         gLogFmt.dateFormat = @"MM-dd HH:mm:ss";
         NSString *docs = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
         gLogPath = [docs stringByAppendingPathComponent:@"ZUS.log"];
+        // 1.4.63: xả đệm log khi app vào nền / sắp thoát (token quan
+        // sát giữ ở biến tĩnh như gCDObserverToken) — cửa sổ mất log
+        // khi app bị treo/thu hồi chỉ còn tối đa ~0,3 giây dòng lũ.
+        gLogBgObserver = [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:nil usingBlock:^(NSNotification *note) { ZUSLogRequestFlush(); }];
+        gLogTermObserver = [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationWillTerminateNotification object:nil queue:nil usingBlock:^(NSNotification *note) { ZUSLogRequestFlush(); }];
         ZUSLoadPrefs();
         ZUSApplyAwake();
         CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, ZUSPrefsChanged,
@@ -15609,7 +15739,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.62 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.63 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];

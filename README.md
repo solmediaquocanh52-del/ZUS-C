@@ -1,8 +1,17 @@
-# ZUS 1.4.62 (gói com.anhdang.zalounseen)
+# ZUS 1.4.63 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.63
+
+Mượt hơn khi bật log — ghi log đệm bất đồng bộ (giữ nguyên 100% bộ code hoàn chỉnh của 1.4.62, chỉ thay ruột đường ống ghi log):
+
+- Trước đây mỗi dòng log gỡ lỗi là một lần mở file–ghi–đóng đồng bộ ngay trên luồng gọi: bật "Ghi log gỡ lỗi" là mở đoạn chat phải chờ đĩa vài chục lần, file ZUS.log từng phình tới ~60MB mà máy vẫn chậm dù mọi cơ chế đã chuẩn. Anh chốt giữ log bật + giữ nguyên bộ code, nên bản này chỉ đổi đường ghi ("cách 1").
+- Nay ZUSLog định dạng dòng như cũ rồi đẩy vào một hàng đợi nối tiếp riêng (`com.anhdang.zus.log`, mẫu hàng đợi kho 1.4.47) và trở về ngay — luồng gọi không bao giờ chờ đĩa. Khâu xả trên hàng đợi ghi theo đợt (đủ 50 dòng hoặc ~0,3 giây kể từ dòng chờ lâu nhất), mở file một lần cho cả đợt; app vào nền / sắp thoát cũng xả đệm.
+- Quá 2000 dòng đang chờ thì bỏ dòng log mới (đếm số đã bỏ, ghi một dòng chú thích ở đợt xả kế) — thà mất log chứ không làm chậm máy. File vượt ~5MB thì cắt đầu file giữ ~4MB mới nhất ở ranh giới dòng.
+- Nội dung + định dạng từng dòng log, mọi điểm gọi, công tắc "Ghi log gỡ lỗi" và toàn bộ cơ chế (45 cửa, chống thu hồi cơ chế A, đếm ngược, làm mờ danh sách, kho thu hồi, Anonymous) giữ nguyên không đổi một dòng — đối chiếu diff chỉ có vùng ghi log + phiên bản. Đánh đổi duy nhất: app sập cứng bất ngờ có thể mất tối đa ~0,3 giây dòng log lũ cuối chưa kịp xả.
 
 ## Cập nhật 1.4.62
 
