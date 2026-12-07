@@ -1,6 +1,51 @@
-// ZUS 1.4.59 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.60 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
 //
 //
+// 1.4.60 — CƠ CHẾ C TIN CHỮ: GIỮ TIN
+// THÊM Ở CỬA PARSER + LƯỢT GẮN HUY
+// HIỆU CHO TIN ĐÃ GIỮ + GHI SỔ HAI
+// MÃ Ở CỬA GHI DB (giữ nguyên bộ
+// code hoàn chỉnh của 1.4.59 ngoài
+// đúng ba điểm dưới đây): log máy
+// thật của 1.4.59 (ZUS17) chốt chuỗi
+// cơ chế đã chạy thông — giữ tin
+// ngay tại cửa thu hồi có log, cửa
+// ghi DB nhả theo phán quyết chuyển
+// tay — nhưng tin vẫn biến mất khỏi
+// màn hình: dữ liệu đã ghi thu hồi
+// thật nên Zalo dựng lại item từ
+// hàng dữ liệu ngay sau thu hồi,
+// đè mất entity mà cửa viết-lại vừa
+// vá, còn khâu hiển thị (lưới đỡ của
+// ca này) im lặng hoàn toàn. Bản
+// này: (1) giữ tin thêm ở CỬA
+// PARSER — ngay sau khi cửa parser
+// tin chữ (MessageTableItem.
+// updateUndoWithParser:) chạy gốc
+// xong, nếu item đang ở trạng thái
+// thu hồi mà kho riêng/kho thu hồi
+// có bản sao theo mã phía item thật
+// thì ghi ngay bản sao vào entity
+// của item: mọi lần dựng lại tin
+// (thu hồi trực tiếp lẫn mở app
+// lại) đều đi qua cửa này nên bản
+// giữ được áp lại mỗi lần. (2) Lượt
+// gắn huy hiệu riêng ở khâu hiển
+// thị: tin có mã trong sổ + chữ
+// entity đang bằng đúng bản sao đã
+// cất thì gắn viên đỏ "Đã thu hồi"
+// (trước đây mọi nhánh gắn huy hiệu
+// đều chờ chữ là dòng thu hồi nên
+// tin đã giữ tại cửa không bao giờ
+// được gắn). (3) Cửa ghi DB khi nhả
+// theo phán quyết thì ghi sổ theo
+// CẢ HAI mã số nó nhận (tham số
+// mang tên undoGlobalId hoá ra
+// chứa mã client — log ZUS17 ghi
+// 1796608490417 trong khi mã thật
+// của tin là 8569610641155). Media
+// giữ nguyên cơ chế cũ; mọi tính
+// năng khác giữ nguyên 1.4.59.
 // 1.4.59 — CƠ CHẾ C TIN CHỮ: GIỮ TIN
 // NGAY TẠI CỬA THU HỒI + PHÁN QUYẾT
 // CHUYỂN TAY CHO CỬA GHI DB (giữ
@@ -3778,6 +3823,14 @@ static NSString *ZUSCatLabel(int cat) {
     }
 }
 
+// 1.4.60 (a): khai báo trước hàm giữ tin ở
+// cửa parser của lớp viết-lại (định nghĩa ở
+// vùng viết-lại phía dưới, ngay trước khâu
+// hiển thị cơ chế C) — móc chung dưới đây
+// gọi nó NGAY SAU khi nhả cửa parser tin
+// chữ cho gốc chạy xong.
+static void ZUSRewriteParserDoorRestore(id item);
+
 // Hàm thay thế chung cho các hàm tối đa 2 tham số: bật tính năng thì chặn
 // (không chạy gốc, trả 0), tắt thì chạy gốc và trả NGUYÊN giá trị gốc.
 // Từ 1.0.6 mọi hàm thay thế trả long long: hàm đích trả số nguyên/BOOL/con trỏ
@@ -3825,8 +3878,24 @@ static long long ZUSGenericHook(__unsafe_unretained id self, SEL _cmd, __unsafe_
                 zusBDoorLogged = YES;
                 ZUSLog(@"chống thu hồi B: đã nhả cửa parser tin chữ MessageTableItem.updateUndoWithParser:");
             }
-            if (orig) return ((long long (*)(__unsafe_unretained id, SEL, __unsafe_unretained id, __unsafe_unretained id))orig)(self, _cmd, a1, a2);
-            return 0;
+            long long zusBRet = 0;
+            if (orig) zusBRet = ((long long (*)(__unsafe_unretained id, SEL, __unsafe_unretained id, __unsafe_unretained id))orig)(self, _cmd, a1, a2);
+            // 1.4.60 (a): GIỮ TIN Ở CỬA PARSER —
+            // gốc đã áp trạng thái thu hồi lên
+            // item xong thì giữ tin NGAY TẠI
+            // ĐÂY (hàm ở vùng viết-lại): mọi
+            // lần Zalo dựng lại tin (thu hồi
+            // trực tiếp lẫn nạp từ dữ liệu khi
+            // mở app) đều đi qua cửa này, nên
+            // bản sao được áp lại mỗi lần dựng
+            // — đúng điểm mù của 1.4.59 (giữ ở
+            // cửa viết-lại xong bị lượt dựng
+            // lại từ dữ liệu đè mất, khâu hiển
+            // thị im lặng). Chuỗi cất/pháp
+            // chứng/cất kho TRƯỚC gốc ở trên
+            // không đổi một dòng.
+            ZUSRewriteParserDoorRestore(self);
+            return zusBRet;
         }
     }
     if (active) {
@@ -4025,14 +4094,35 @@ static long long ZUSHook5(__unsafe_unretained id self, SEL _cmd, void *a1, void 
                 // TUYỆT ĐỐI không đụng như đối
                 // tượng (bài học #54).
                 long long zusPGid = (long long)(intptr_t)a2;
-                NSString *zusPGidStr = [NSString stringWithFormat:@"%lld", zusPGid];
+                long long zusPCid = (long long)(intptr_t)a3;
                 NSString *zusPOriginal = zusPVerdict[@"original"];
-                if (ZUSRewriteTextIdValid(zusPGidStr) && zusPOriginal.length) {
-                    ZUSRewriteStoreOriginal(zusPGidStr, zusPOriginal);
-                    ZUSRewriteRecordTextId(zusPGidStr);
+                // 1.4.60 (a): ghi sổ theo CẢ HAI
+                // mã số của cửa (tham số 2 và 3,
+                // đều là số nguyên q theo mã hoá
+                // đã kiểm chứng — đọc như số
+                // nguyên, TUYỆT ĐỐI không đụng
+                // như đối tượng): log ZUS17 của
+                // 1.4.59 chốt tham số mang tên
+                // undoGlobalId hoá ra chứa mã
+                // client (1796608490417) trong
+                // khi mã toàn cục thật của tin
+                // là 8569610641155 — ghi cả hai
+                // mã qua chốt hợp lệ 1.4.55 thì
+                // mọi chuỗi tra cứu đều khớp.
+                NSMutableArray *zusPRecIds = [NSMutableArray array];
+                long long zusPIds[2] = { zusPGid, zusPCid };
+                for (int zusPI = 0; zusPI < 2; zusPI++) {
+                    NSString *zusPIdStr = [NSString stringWithFormat:@"%lld", zusPIds[zusPI]];
+                    if (!ZUSRewriteTextIdValid(zusPIdStr)) continue;
+                    if (zusPOriginal.length) ZUSRewriteStoreOriginal(zusPIdStr, zusPOriginal);
+                    ZUSRewriteRecordTextId(zusPIdStr);
+                    if (![zusPRecIds containsObject:zusPIdStr]) [zusPRecIds addObject:zusPIdStr];
                 }
+                NSString *zusPIdsLog = nil;
+                if (zusPRecIds.count) zusPIdsLog = [zusPRecIds componentsJoinedByString:@", "];
+                else zusPIdsLog = [NSString stringWithFormat:@"%lld", zusPGid];
                 static int zusPRelLogged = 0;
-                if (zusPRelLogged++ < 5) ZUSLog(@"chống thu hồi C: cửa ghi DB — đã nhả theo phán quyết cửa thu hồi (id=%@)", zusPGidStr);
+                if (zusPRelLogged++ < 5) ZUSLog(@"chống thu hồi C: cửa ghi DB — đã nhả theo phán quyết cửa thu hồi (id=%@)", zusPIdsLog);
                 if (orig) return ((long long (*)(__unsafe_unretained id, SEL, void *, void *, void *, void *, void *))orig)(self, _cmd, a1, a2, a3, a4, a5);
                 return 0;
             }
@@ -5854,7 +5944,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.59";
+    prof[@"_version"] = @"1.4.60";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -6883,7 +6973,7 @@ static void ZUSListScheduleVisibleReapply(void);
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.59 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.60 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -14923,6 +15013,81 @@ static BOOL ZUSRewriteItemIsUndoOrDelete(id item) {
     return [v isKindOfClass:[NSNumber class]] ? [v boolValue] : NO;
 }
 
+// 1.4.60 (a) CƠ CHẾ C — GIỮ TIN Ở CỬA
+// PARSER (sau gốc): gọi từ móc chung
+// NGAY SAU khi cửa parser tin chữ
+// (MessageTableItem.updateUndoWithParser:)
+// được nhả cho gốc chạy xong — gốc đã
+// áp trạng thái thu hồi lên item, và
+// item + entity + MÃ PHÍA ITEM THẬT +
+// trạng thái sau thu hồi đều đang có
+// trong tay tại đúng điểm này (pháp
+// chứng thu hồi vẫn trích đúng mã thật
+// của tin từ chính item này). Đây là
+// điểm giữ còn thiếu của cơ chế C:
+// log ZUS17 của 1.4.59 chốt khâu giữ
+// tại cửa viết-lại chạy thông nhưng
+// Zalo dựng lại item từ hàng dữ liệu
+// (đã ghi thu hồi thật nhờ cửa ghi DB
+// đã nhả) ngay sau đó, đè mất entity
+// vừa vá; còn khâu hiển thị im lặng.
+// Mọi lần dựng lại tin — thu hồi trực
+// tiếp lẫn nạp từ dữ liệu khi mở app
+// — đều phải qua cửa parser này, nên
+// giữ tại đây là được áp lại mỗi lần
+// dựng. Kỷ luật như khâu hiển thị C:
+// mã phía item (đúng chuỗi trích của
+// pháp chứng/khâu cất kho) qua chốt
+// hợp lệ 1.4.55; trạng thái thu hồi =
+// chữ entity là dòng thu hồi HOẶC cờ
+// isMessageUndoOrDelete trên item
+// bật; nguồn bản sao: kho riêng của
+// lớp viết-lại → kho thu hồi (nguồn
+// kho thì cất thêm vào kho riêng theo
+// mã này cho các lượt sau); ghi vào
+// entity của item đúng khuôn 1.4.35
+// (chỉ ghi khi chữ thật sự đổi, xoá
+// mentionString/rtfString, set
+// needUpdateSize khi đổi) — chỉ ở bộ
+// nhớ, không ghi xuống dữ liệu bền;
+// ghi mã vào sổ huy hiệu tin chữ tại
+// chỗ. Trạng thái thu hồi mà không
+// có bản sao ở đâu: log một lần mỗi
+// phiên. Mã rác hoặc không ở trạng
+// thái thu hồi: im lặng tuyệt đối.
+static void ZUSRewriteParserDoorRestore(id item) {
+    if (!item) return;
+    NSString *mid = ZUSRecallItemMessageID(item);
+    if (!ZUSRewriteTextIdValid(mid)) return;
+    id entity = ZUSVaultEntityOfItem(item);
+    if (!entity) return;
+    NSString *cur = ZUSRewriteEntityText(entity);
+    BOOL undoState = ZUSRewriteIsPlaceholder(cur) || ZUSRewriteItemIsUndoOrDelete(item);
+    if (!undoState) return;
+    NSString *original = ZUSRewriteStoredOriginal(mid);
+    BOOL fromVault = NO;
+    if (!original.length || ZUSRewriteIsPlaceholder(original)) {
+        original = ZUSRewriteVaultOriginal(mid);
+        fromVault = (original.length && !ZUSRewriteIsPlaceholder(original));
+    }
+    if (!original.length || ZUSRewriteIsPlaceholder(original)) {
+        static BOOL logged = NO;
+        if (!logged) { logged = YES; ZUSLog(@"viết-lại C: cửa parser — tin %@ đã thu hồi, không có bản sao", mid); }
+        return;
+    }
+    if (fromVault) ZUSRewriteStoreOriginal(mid, original);
+    BOOL changed = ![cur isEqualToString:original];
+    if (changed) { @try { [entity setValue:original forKey:@"message"]; } @catch (NSException *e) {} }
+    @try { [entity setValue:nil forKey:@"mentionString"]; } @catch (NSException *e) {}
+    @try { [entity setValue:nil forKey:@"rtfString"]; } @catch (NSException *e) {}
+    if (changed) { @try { [entity setValue:@YES forKey:@"needUpdateSize"]; } @catch (NSException *e) {} }
+    ZUSRewriteRecordTextId(mid);
+    if (changed) {
+        static BOOL logged = NO;
+        if (!logged) { logged = YES; ZUSLog(@"viết-lại C: đã giữ tin ở cửa parser (id=%@)", mid); }
+    }
+}
+
 // 1.4.58 (a) CƠ CHẾ C — HIỆN BẢN SAO BẰNG
 // GHI VÀO ENTITY LÚC HIỂN THỊ (thay hẳn khâu
 // thay chữ trên nhãn view của cơ chế B ở
@@ -15025,6 +15190,42 @@ static void ZUSRewriteDisplayRestoreC(id cell, id item, id entity) {
     }
 }
 
+// 1.4.60 (a): LƯỢT GẮN HUY HIỆU RIÊNG
+// cho tin chữ ĐÃ GIỮ — chạy trong móc
+// hiển thị SAU khâu khôi phục C ở trên
+// (khâu đó giữ nguyên từng dòng). Khe
+// hở của 1.4.59: tin giữ ngay tại cửa
+// viết-lại (hoặc ở cửa parser) thì chữ
+// entity bằng đúng nội dung gốc, mà
+// mọi nhánh gắn huy hiệu trước đây
+// đều chờ chữ là dòng thu hồi nên
+// viên đỏ không bao giờ được gắn cho
+// các tin đó. Lượt này chỉ gắn, không
+// ghi chữ: mã phía item hợp lệ + có
+// trong sổ huy hiệu tin chữ + có bản
+// sao đã cất + chữ entity đang bằng
+// đúng bản sao → gắn viên đỏ bằng
+// đúng hàm sẵn có (hàm tự chống gắn
+// trùng theo tag; gỡ khi ô tái dùng
+// đã có móc prepareForReuse lo).
+static void ZUSRewriteDisplayBadgePass(id cell, id item, id entity) {
+    NSString *mid = ZUSRewriteItemMessageId(item);
+    if (!ZUSRewriteTextIdValid(mid)) {
+        NSString *emid = ZUSRewriteMessageId(entity);
+        if (ZUSRewriteTextIdValid(emid)) mid = emid;
+    }
+    if (!ZUSRewriteTextIdValid(mid)) return;
+    if (!ZUSRewriteTextIdIsRecorded(mid)) return;
+    NSString *original = ZUSRewriteStoredOriginal(mid);
+    if (!original.length || ZUSRewriteIsPlaceholder(original)) original = ZUSRewriteVaultOriginal(mid);
+    if (!original.length || ZUSRewriteIsPlaceholder(original)) return;
+    NSString *cur = ZUSRewriteEntityText(entity);
+    if (![cur isEqualToString:original]) return;
+    ZUSRewriteApplyBadge(cell);
+    static BOOL logged = NO;
+    if (!logged) { logged = YES; ZUSLog(@"viết-lại C: đã gắn huy hiệu cho tin đã giữ (id=%@)", mid); }
+}
+
 static void (*gRewriteOrigDisplay)(id, SEL, id, BOOL) = NULL;
 static void ZUSRewriteDisplay(id rcv, SEL _cmd, id item, BOOL retry) {
     if (gRewriteOrigDisplay) gRewriteOrigDisplay(rcv, _cmd, item, retry);
@@ -15049,6 +15250,11 @@ static void ZUSRewriteDisplay(id rcv, SEL _cmd, id item, BOOL retry) {
         // (hàm ở trên; kèm huy hiệu đỏ như 1.4.54).
         if (entity && !ZUSRewriteIsMediaEntity(entity)) {
             ZUSRewriteDisplayRestoreC(rcv, item, entity);
+            // 1.4.60 (a): lượt gắn huy hiệu riêng cho
+            // tin đã giữ (chữ entity đã bằng bản sao
+            // nên khâu khôi phục ở trên bỏ qua) —
+            // chạy sau, khâu khôi phục không đổi.
+            ZUSRewriteDisplayBadgePass(rcv, item, entity);
         }
     } @catch (NSException *e) {}
 }
@@ -15975,7 +16181,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.59 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.60 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];

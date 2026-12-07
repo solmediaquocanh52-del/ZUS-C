@@ -1,8 +1,18 @@
-# ZUS 1.4.59 (gói com.anhdang.zalounseen)
+# ZUS 1.4.60 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.60
+
+Cơ chế C tin chữ — giữ tin thêm ở cửa parser + lượt gắn huy hiệu cho tin đã giữ + ghi sổ hai mã ở cửa ghi DB (giữ nguyên bộ code hoàn chỉnh của 1.4.59 ngoài đúng ba điểm):
+
+- Log máy thật của 1.4.59 (ZUS17, phiên 10:47, tự thu hồi 10:48:33) chốt chuỗi cơ chế đã chạy thông lần đầu: log "đã giữ tin ngay tại cửa thu hồi (id=8569610641155)", cửa ghi DB "đã đánh giá (kết quả=nhả, lý do=phán quyết chuyển tay)" và đã nhả thật — nhưng tin vẫn biến mất khỏi màn hình: dữ liệu đã ghi thu hồi thật nên Zalo dựng lại item từ hàng dữ liệu ngay sau lệnh thu hồi, đè mất entity mà cửa viết-lại vừa vá; khâu hiển thị (lưới đỡ của ca này) im lặng hoàn toàn sau sự kiện (0 dòng). Nội dung không mất khỏi máy — kho thu hồi vẫn giữ tin đó dưới mã thật 8569610641155.
+- Điểm sửa 1 — giữ tin ở cửa parser (tin chữ): ngay sau khi cửa parser của MessageTableItem (updateUndoWithParser:) chạy gốc xong, nếu item đang ở trạng thái thu hồi (chữ entity là dòng thu hồi hoặc cờ isMessageUndoOrDelete bật) mà kho riêng/kho thu hồi có bản sao theo mã phía item thật thì ghi ngay bản sao vào entity của item đúng khuôn ghi có điều kiện 1.4.35; nguồn là kho thu hồi thì cất thêm vào kho riêng theo mã đó, và ghi mã vào sổ huy hiệu tại chỗ. Mọi lần dựng lại tin — thu hồi trực tiếp lẫn nạp từ dữ liệu khi mở app — đều đi qua cửa này nên bản giữ được áp lại mỗi lần dựng.
+- Điểm sửa 2 — lượt gắn huy hiệu riêng ở khâu hiển thị: tin có mã trong sổ huy hiệu + có bản sao đã cất + chữ entity đang bằng đúng bản sao thì gắn viên đỏ "Đã thu hồi" (chỉ gắn, không ghi chữ). Trước đây mọi nhánh gắn huy hiệu đều chờ chữ là dòng thu hồi nên tin đã giữ tại cửa không bao giờ được gắn.
+- Điểm sửa 3 — cửa ghi DB ghi sổ theo cả hai mã: khi nhả theo phán quyết chuyển tay, cửa ghi sổ + cất bản sao theo CẢ HAI tham số mã số (tham số 2 và 3) qua chốt hợp lệ — log ZUS17 chốt tham số mang tên undoGlobalId hoá ra chứa mã client (1796608490417) trong khi mã toàn cục thật của tin là 8569610641155.
+- Media giữ nguyên cơ chế cũ từng dòng; đếm ngược, làm mờ danh sách, kho thu hồi, Anonymous và mọi tính năng khác giữ nguyên 1.4.59.
 
 ## Cập nhật 1.4.59
 
