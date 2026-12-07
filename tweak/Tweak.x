@@ -1,6 +1,63 @@
-// ZUS 1.4.61 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
+// ZUS 1.4.62 — đọc tin nhắn Zalo mà bên kia không thấy "đã xem", tắt "đang nhập...".
 //
 //
+// 1.4.62 — THỐNG NHẤT MỘT LẦN:
+// CHỐNG THU HỒI QUAY VỀ CƠ CHẾ A
+// ĐÃ CHỨNG MINH CỦA 1.4.55 (anh
+// chốt 2026-12-07: gom mọi bài học
+// của các bản lỗi 1.4.56–1.4.61
+// thành MỘT lần sửa trên bản mới
+// nhất, không sửa vụn từng vòng
+// nữa): sáu vòng thử nghiệm cơ
+// chế B/C (cho Zalo thu hồi thật
+// trong dữ liệu rồi hiện lại bản
+// sao đã cất) đều thua trên máy
+// thật — log ZUS14–ZUS20 chốt:
+// cửa parser không bao giờ thấy
+// item trong trạng thái đã thu
+// hồi; cửa thay thế item nổ quá
+// sớm, cả hai item đều không có
+// mã và vẫn mang nguyên văn; lưới
+// hiển thị không bao giờ nhìn
+// thấy item sau khi Zalo dựng
+// lại từ hàng dữ liệu. Bản này
+// gỡ TOÀN BỘ mã thử nghiệm B/C
+// trong một lần — nhả cửa parser
+// tin chữ (1.4.56), nhánh cất-
+// rồi-gọi-gốc ở cửa viết-lại
+// (1.4.56), nhả cửa ghi DB + sổ
+// phán quyết chuyển tay + ghi sổ
+// hai mã (1.4.57–1.4.60), giữ tin
+// ở cửa parser (1.4.60), khâu
+// khôi phục C + lượt gắn huy
+// hiệu ở lượt hiển thị (1.4.58–
+// 1.4.60), hai khâu pháp chứng
+// cửa thay thế + im lặng hiển
+// thị (1.4.61) — và đặt lại
+// NGUYÊN VẸN cơ chế A của
+// 1.4.55: các cửa thu hồi bị
+// chặn ngay tại chỗ, nội dung
+// gốc được ghi lại vào entity
+// đúng khuôn ghi có điều kiện
+// 1.4.35, viên đỏ "Đã thu hồi"
+// gắn theo sổ huy hiệu tin chữ
+// có chốt chặn mã rác của
+// 1.4.55. Vùng chống thu hồi
+// của bản này đối chiếu giống
+// hệt từng byte với bản 1.4.55
+// đã chạy đúng trên máy anh.
+// Media giữ nguyên (vẫn là cơ
+// chế A từ đầu); đếm ngược, làm
+// mờ danh sách, kho thu hồi,
+// Anonymous và mọi tính năng
+// khác giữ nguyên 1.4.61. Đánh
+// đổi nói rõ như anh đã biết từ
+// vòng chốt B: cơ chế A chặn
+// lệnh thu hồi ngay trên máy
+// anh nên tắt tweak thì tin
+// hiện như chưa từng thu hồi —
+// đổi lại nội dung không bao
+// giờ biến mất khỏi màn hình.
 // 1.4.61 — PHÁP CHỨNG CỬA THAY THẾ
 // ITEM (CHỈ GHI LOG — KHÔNG ĐỔI HÀNH
 // VI): log máy thật của 1.4.60
@@ -3872,14 +3929,6 @@ static NSString *ZUSCatLabel(int cat) {
     }
 }
 
-// 1.4.60 (a): khai báo trước hàm giữ tin ở
-// cửa parser của lớp viết-lại (định nghĩa ở
-// vùng viết-lại phía dưới, ngay trước khâu
-// hiển thị cơ chế C) — móc chung dưới đây
-// gọi nó NGAY SAU khi nhả cửa parser tin
-// chữ cho gốc chạy xong.
-static void ZUSRewriteParserDoorRestore(id item);
-
 // Hàm thay thế chung cho các hàm tối đa 2 tham số: bật tính năng thì chặn
 // (không chạy gốc, trả 0), tắt thì chạy gốc và trả NGUYÊN giá trị gốc.
 // Từ 1.0.6 mọi hàm thay thế trả long long: hàm đích trả số nguyên/BOOL/con trỏ
@@ -3900,53 +3949,6 @@ static long long ZUSGenericHook(__unsafe_unretained id self, SEL _cmd, __unsafe_
     // void* bắt buộc ghi (__bridge void*) — ép trần (void*) cũng là lỗi cứng.
     void *a2Raw = (__bridge void *)a2;
     BOOL active = (cat == 3) ? ZUSActiveDelivered(((uintptr_t)a2Raw & 0xFF) != 0) : ZUSActiveForCall(cat, self);
-    // 1.4.56 (a) CƠ CHẾ B — NHẢ CỬA PARSER TIN CHỮ:
-    // đúng MỘT cửa — updateUndoWithParser: trên đúng
-    // lớp tin chữ MessageTableItem (so ĐÚNG lớp, không
-    // gồm lớp con — hẹp nhất có thể) — không còn bị
-    // chặn khi cơ chế B đang bật (gRewriteRecall; cổng
-    // active ở trên đã gồm công tắc chính + chống thu
-    // hồi). Khâu cất parser, pháp chứng và khâu cất
-    // kho chạy y như ở đường chặn (cất TRƯỚC khi cho
-    // qua — đúng ba việc ZUSNoteBlocked + hai dòng
-    // trên nó vẫn làm cho cửa này, trừ việc chặn):
-    // chỉ khác là KHÔNG ghi "ĐÃ CHẶN", không đếm chặn
-    // (ở đây không có gì bị chặn) rồi gọi gốc để Zalo
-    // áp thu hồi THẬT vào dữ liệu của nó. Mọi cửa thu
-    // hồi khác (Photo/File/Video và các lớp còn lại)
-    // và mọi cửa khác giữ nguyên quyết định chặn.
-    if (active && gRewriteRecall && cat == 4 && sel_isEqual(_cmd, @selector(updateUndoWithParser:))) {
-        static Class zusBMsgItemCls = nil;
-        if (!zusBMsgItemCls) zusBMsgItemCls = NSClassFromString(@"MessageTableItem");
-        if (zusBMsgItemCls && object_getClass(self) == zusBMsgItemCls) {
-            ZUSVaultStashParser(self, a1);
-            ZUSRecallForensic(self, a1);
-            ZUSVaultCapture(self);
-            static BOOL zusBDoorLogged = NO;
-            if (!zusBDoorLogged) {
-                zusBDoorLogged = YES;
-                ZUSLog(@"chống thu hồi B: đã nhả cửa parser tin chữ MessageTableItem.updateUndoWithParser:");
-            }
-            long long zusBRet = 0;
-            if (orig) zusBRet = ((long long (*)(__unsafe_unretained id, SEL, __unsafe_unretained id, __unsafe_unretained id))orig)(self, _cmd, a1, a2);
-            // 1.4.60 (a): GIỮ TIN Ở CỬA PARSER —
-            // gốc đã áp trạng thái thu hồi lên
-            // item xong thì giữ tin NGAY TẠI
-            // ĐÂY (hàm ở vùng viết-lại): mọi
-            // lần Zalo dựng lại tin (thu hồi
-            // trực tiếp lẫn nạp từ dữ liệu khi
-            // mở app) đều đi qua cửa này, nên
-            // bản sao được áp lại mỗi lần dựng
-            // — đúng điểm mù của 1.4.59 (giữ ở
-            // cửa viết-lại xong bị lượt dựng
-            // lại từ dữ liệu đè mất, khâu hiển
-            // thị im lặng). Chuỗi cất/pháp
-            // chứng/cất kho TRƯỚC gốc ở trên
-            // không đổi một dòng.
-            ZUSRewriteParserDoorRestore(self);
-            return zusBRet;
-        }
-    }
     if (active) {
         // 1.4.24: CHỈ cất parser ở đúng cửa updateUndoWithParser:
         // (mã hoá v24@0:8@16 — 1 tham số đối tượng, parser thật).
@@ -3974,89 +3976,6 @@ static long long ZUSGenericHook(__unsafe_unretained id self, SEL _cmd, __unsafe_
     return 0;
 }
 
-// 1.4.57 (a): khai báo trước bộ phân loại media của
-// lớp viết-lại (định nghĩa ở vùng viết-lại phía dưới) —
-// khâu nhả cửa ghi DB trong ZUSHook5 ngay dưới dùng
-// ĐÚNG bộ phân loại này trên entity, như cửa viết-lại.
-static BOOL ZUSRewriteIsMediaEntity(id entity);
-
-// 1.4.59 (a): khai báo trước thêm ba hàm của
-// lớp viết-lại (định nghĩa ở vùng viết-lại
-// phía dưới) — nhánh nhả cửa ghi DB trong
-// ZUSHook5 ngay dưới dùng chúng để cất kho
-// + ghi sổ theo mã thu hồi THẬT.
-static BOOL ZUSRewriteTextIdValid(NSString *mid);
-static void ZUSRewriteStoreOriginal(NSString *mid, NSString *text);
-static void ZUSRewriteRecordTextId(NSString *mid);
-
-// 1.4.59 (a): SỔ PHÁN QUYẾT CHUYỂN TAY —
-// cửa viết-lại (ZUSRewriteUpdateUndo) đăng
-// ký phán quyết chữ/media của MỖI lần thu
-// hồi vào sổ này, khoá bằng con trỏ entity;
-// cửa ghi DB (trong ZUSHook5) tra sổ TRƯỚC
-// khi tự phân loại. Lý do: cửa viết-lại
-// phân loại entity ở trạng thái TRƯỚC thu
-// hồi (đáng tin — cùng bộ phân loại vẫn
-// dùng ở đó), còn cửa ghi DB chạy SAU khi
-// lệnh thu hồi đã áp dụng nên entity đã bị
-// biến đổi — log ZUS16 của 1.4.58 chốt cửa
-// ghi DB tự phân loại ra "entity là media"
-// cho đúng sự kiện mà cửa viết-lại báo
-// media=0 (tin chữ) và giữ chặn oan. Sổ
-// nhỏ: tối đa 64 mục, cũ nhất bị đẩy ra
-// (FIFO); cửa ghi DB tra trúng là LẤY RA
-// luôn (mỗi phán quyết dùng đúng một lần).
-// Mọi lần chạm vào sổ đều qua
-// @synchronized trên khoá riêng tạo bằng
-// dispatch_once — cùng khuôn khoá của sổ
-// mã đã xử lý ở 1.4.47 (bài học đồng bộ
-// luồng của kho thu hồi: các cửa thu hồi
-// chạy trên luồng xử lý tin của Zalo,
-// không phải luồng chính).
-static NSMutableDictionary *gZUSPendingVerdicts = nil;
-static NSMutableArray *gZUSPendingOrder = nil;
-static NSObject *ZUSPendingLock(void) {
-    static NSObject *lock = nil;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ lock = [[NSObject alloc] init]; });
-    return lock;
-}
-static void ZUSRewritePendingSet(id entity, BOOL isMedia, NSString *original) {
-    if (!entity) return;
-    NSValue *key = [NSValue valueWithPointer:(__bridge void *)entity];
-    NSMutableDictionary *entry = [NSMutableDictionary dictionary];
-    entry[@"media"] = @(isMedia);
-    if (original.length) entry[@"original"] = original;
-    @synchronized (ZUSPendingLock()) {
-        if (!gZUSPendingVerdicts) {
-            gZUSPendingVerdicts = [NSMutableDictionary dictionary];
-            gZUSPendingOrder = [NSMutableArray array];
-        }
-        if (![gZUSPendingVerdicts objectForKey:key]) {
-            [gZUSPendingOrder addObject:key];
-            while (gZUSPendingOrder.count > 64) {
-                NSValue *oldKey = gZUSPendingOrder[0];
-                [gZUSPendingOrder removeObjectAtIndex:0];
-                [gZUSPendingVerdicts removeObjectForKey:oldKey];
-            }
-        }
-        gZUSPendingVerdicts[key] = entry;
-    }
-}
-static NSDictionary *ZUSRewritePendingTake(id entity) {
-    if (!entity) return nil;
-    NSValue *key = [NSValue valueWithPointer:(__bridge void *)entity];
-    NSDictionary *entry = nil;
-    @synchronized (ZUSPendingLock()) {
-        entry = gZUSPendingVerdicts[key];
-        if (entry) {
-            [gZUSPendingVerdicts removeObjectForKey:key];
-            [gZUSPendingOrder removeObject:key];
-        }
-    }
-    return entry;
-}
-
 // Hàm thay thế cho các hàm 5 tham số nguyên/con trỏ (sendStatusTyping trả về Q;
 // từ 1.0.6 thêm cửa lớp dữ liệu 5 tham số thuộc nhóm đã-xem — điều kiện kích
 // hoạt phải xét cả hai nhóm như các hàm thay thế khác, nếu chỉ xét nhóm
@@ -4066,156 +3985,6 @@ static long long ZUSHook5(__unsafe_unretained id self, SEL _cmd, void *a1, void 
     ZUSFindOrigCat(self, _cmd, &orig, &cat, &key);
     ZUSNoteCalledOnce(self, _cmd, key);
     BOOL active = ZUSActiveForCall(cat, self);
-    // 1.4.58 (a) CƠ CHẾ C — NHẢ CỬA GHI DB THU HỒI
-    // TIN CHỮ (viết lại nhánh nhả của 1.4.57 — đúng
-    // MỘT cửa: updateDBUndoWithChatEntity:undo-
-    // GlobalId:undoClientId:fromSrc:completion:
-    // của UndoChatProcessor). CHẨN ĐOÁN ĐIỂM CHẾT
-    // CỦA 1.4.57 (từ code + log ZUS15): cửa này do
-    // CHÍNH ZUSHook5 này phục vụ — bảng trắng ghi
-    // argc=5 và bộ phân phối lắp móc chọn ZUSHook5
-    // cho argc==5; log lắp móc trên máy thật xác
-    // nhận đã móc (enc=v56@0:8@16q24q32q40@?48).
-    // Ở phiên 1.4.57 (07:02) cổng ngoài CHẮC CHẮN
-    // đã qua: cửa vẫn bị chặn qua đúng nhánh
-    // "if (active) ZUSNoteBlocked" ở cuối hàm này
-    // (muốn chặn được thì active phải bật), và
-    // khâu nhả cửa parser — cùng cổng active +
-    // gRewriteRecall, cùng phiên — đã chạy lúc
-    // 07:02:23. Vậy nhánh nhả của 1.4.57 chết ở
-    // MỘT TRONG HAI chốt trong KHÔNG có dòng log
-    // nào: (1) phép so con trỏ self == (id)
-    // NSClassFromString(@"UndoChatProcessor"),
-    // hoặc (2) nhánh entity (tham số 1 rỗng / bộ
-    // phân loại ZUSRewriteIsMediaEntity trả
-    // media / lỗi bị @catch nuốt im lặng). Bản
-    // này: khớp lớp nhận theo ĐÚNG bản chất HÀM
-    // CLASS — self là chính đối tượng Class, khớp
-    // khi con trỏ bằng HOẶC tên lớp bằng (miễn
-    // nhiễm chuyện đăng ký lớp); giữ nguyên cổng
-    // (active + gRewriteRecall) và phân loại
-    // media/chữ bằng ĐÚNG bộ phân loại của cửa
-    // viết-lại trên entity tham số 1 (tham số 2–4
-    // là số nguyên — TUYỆT ĐỐI không đụng như đối
-    // tượng, bài học #54; tham số 5 là block hoàn
-    // tất, chuyển nguyên vẹn); và ĐÁNH GIÁ + GHI
-    // LOG MỘT LẦN mỗi phiên với kết quả + lý do
-    // để log máy thật sau kết án được đúng chốt.
-    // Media hoặc không phân loại được → giữ chặn
-    // như cũ. Mọi cửa 5 tham số khác giữ nguyên.
-    // 1.4.59 (a): thêm ĐƯỜNG CHUYỂN TAY lên
-    // trước đường tự phân loại này — cửa
-    // viết-lại đăng ký phán quyết theo con
-    // trỏ entity (xem sổ phán quyết ngay
-    // phía trên ZUSHook5), cửa này tra sổ
-    // trước: trúng phán quyết thì theo phán
-    // quyết, trượt mới tự phân loại như
-    // 1.4.58 (log đánh giá ghi rõ đi đường
-    // nào). Nguyên nhân: log ZUS16 của
-    // 1.4.58 — đường tự phân loại ở đây đọc
-    // entity SAU khi thu hồi đã áp dụng nên
-    // kết luận "entity là media" cho đúng
-    // sự kiện cửa viết-lại báo tin chữ và
-    // giữ chặn oan; phán quyết của cửa
-    // viết-lại lấy ở trạng thái TRƯỚC thu
-    // hồi mới là phán quyết đáng tin.
-    if (cat == 4 &&
-        sel_isEqual(_cmd, @selector(updateDBUndoWithChatEntity:undoGlobalId:undoClientId:fromSrc:completion:))) {
-        BOOL zusPHandled = NO;
-        NSDictionary *zusPVerdict = ZUSRewritePendingTake((__bridge id)a1);
-        if (zusPVerdict) {
-            // Trúng phán quyết: MEDIA hoặc cổng
-            // đang tắt → giữ chặn như cũ (rơi
-            // xuống nhánh chặn chung cuối hàm)
-            // và KHÔNG tự phân loại nữa.
-            zusPHandled = YES;
-            if (![zusPVerdict[@"media"] boolValue] && active && gRewriteRecall) {
-                static BOOL zusPHitLogged = NO;
-                if (!zusPHitLogged) {
-                    zusPHitLogged = YES;
-                    ZUSLog(@"chống thu hồi C: cửa ghi DB — đã đánh giá (kết quả=nhả, lý do=phán quyết chuyển tay từ cửa thu hồi)");
-                }
-                // Cất bản sao + ghi sổ huy hiệu
-                // theo mã thu hồi THẬT: tham số 2
-                // (undoGlobalId) là số nguyên q
-                // theo mã hoá đã kiểm chứng ở
-                // 1.4.57 — đọc như số nguyên,
-                // TUYỆT ĐỐI không đụng như đối
-                // tượng (bài học #54).
-                long long zusPGid = (long long)(intptr_t)a2;
-                long long zusPCid = (long long)(intptr_t)a3;
-                NSString *zusPOriginal = zusPVerdict[@"original"];
-                // 1.4.60 (a): ghi sổ theo CẢ HAI
-                // mã số của cửa (tham số 2 và 3,
-                // đều là số nguyên q theo mã hoá
-                // đã kiểm chứng — đọc như số
-                // nguyên, TUYỆT ĐỐI không đụng
-                // như đối tượng): log ZUS17 của
-                // 1.4.59 chốt tham số mang tên
-                // undoGlobalId hoá ra chứa mã
-                // client (1796608490417) trong
-                // khi mã toàn cục thật của tin
-                // là 8569610641155 — ghi cả hai
-                // mã qua chốt hợp lệ 1.4.55 thì
-                // mọi chuỗi tra cứu đều khớp.
-                NSMutableArray *zusPRecIds = [NSMutableArray array];
-                long long zusPIds[2] = { zusPGid, zusPCid };
-                for (int zusPI = 0; zusPI < 2; zusPI++) {
-                    NSString *zusPIdStr = [NSString stringWithFormat:@"%lld", zusPIds[zusPI]];
-                    if (!ZUSRewriteTextIdValid(zusPIdStr)) continue;
-                    if (zusPOriginal.length) ZUSRewriteStoreOriginal(zusPIdStr, zusPOriginal);
-                    ZUSRewriteRecordTextId(zusPIdStr);
-                    if (![zusPRecIds containsObject:zusPIdStr]) [zusPRecIds addObject:zusPIdStr];
-                }
-                NSString *zusPIdsLog = nil;
-                if (zusPRecIds.count) zusPIdsLog = [zusPRecIds componentsJoinedByString:@", "];
-                else zusPIdsLog = [NSString stringWithFormat:@"%lld", zusPGid];
-                static int zusPRelLogged = 0;
-                if (zusPRelLogged++ < 5) ZUSLog(@"chống thu hồi C: cửa ghi DB — đã nhả theo phán quyết cửa thu hồi (id=%@)", zusPIdsLog);
-                if (orig) return ((long long (*)(__unsafe_unretained id, SEL, void *, void *, void *, void *, void *))orig)(self, _cmd, a1, a2, a3, a4, a5);
-                return 0;
-            }
-        }
-        if (!zusPHandled) {
-        static Class zusCDBCls = nil;
-        if (!zusCDBCls) zusCDBCls = NSClassFromString(@"UndoChatProcessor");
-        BOOL zusCDBGate = (active && gRewriteRecall);
-        BOOL zusCDBClsOK = NO;
-        NSString *zusCDBRcvName = nil;
-        if (class_isMetaClass(object_getClass(self))) {
-            zusCDBRcvName = NSStringFromClass((Class)self);
-            zusCDBClsOK = (zusCDBCls && self == (id)zusCDBCls) || [zusCDBRcvName isEqualToString:@"UndoChatProcessor"];
-        }
-        BOOL zusCDBEntNil = (a1 == NULL);
-        BOOL zusCDBClassified = NO;
-        BOOL zusCDBMedia = NO;
-        if (!zusCDBEntNil) {
-            @try {
-                zusCDBMedia = ZUSRewriteIsMediaEntity((__bridge id)a1);
-                zusCDBClassified = YES;
-            } @catch (NSException *e) {}
-        }
-        BOOL zusCDBRelease = (zusCDBGate && zusCDBClsOK && zusCDBClassified && !zusCDBMedia);
-        static BOOL zusCDBEvalLogged = NO;
-        if (!zusCDBEvalLogged) {
-            zusCDBEvalLogged = YES;
-            NSString *zusCDBReason = nil;
-            if (zusCDBRelease) zusCDBReason = @"đủ điều kiện: cổng bật, đúng lớp UndoChatProcessor, entity là tin chữ";
-            else if (!zusCDBGate) zusCDBReason = @"cổng chưa bật (active hoặc công tắc viết-lại)";
-            else if (!zusCDBClsOK) zusCDBReason = [NSString stringWithFormat:@"lớp nhận không khớp (nhận=%@)", zusCDBRcvName ?: @"(không phải đối tượng lớp)"];
-            else if (zusCDBEntNil) zusCDBReason = @"entity (tham số 1) rỗng";
-            else if (!zusCDBClassified) zusCDBReason = @"không phân loại được entity";
-            else zusCDBReason = @"entity là media — giữ chặn";
-            ZUSLog(@"chống thu hồi C: cửa ghi DB — đã đánh giá (kết quả=%@, lý do=%@ (đường: tự phân loại — không có phán quyết chuyển tay))", zusCDBRelease ? @"nhả" : @"chặn", zusCDBReason);
-        }
-        if (zusCDBRelease) {
-            static int zusCDBRelLogged = 0;
-            if (zusCDBRelLogged++ < 5) ZUSLog(@"chống thu hồi B: đã nhả cửa ghi DB thu hồi tin chữ UndoChatProcessor.updateDBUndoWithChatEntity:");
-            if (orig) return ((long long (*)(__unsafe_unretained id, SEL, void *, void *, void *, void *, void *))orig)(self, _cmd, a1, a2, a3, a4, a5);
-            return 0;
-        }
-        } // hết khối !zusPHandled (1.4.59 (a): đường tự phân loại 1.4.58 — chỉ chạy khi trượt phán quyết chuyển tay)
-    }
     if (active) { ZUSNoteBlocked(self, _cmd, cat); return 0; }
     if (orig) return ((long long (*)(__unsafe_unretained id, SEL, void *, void *, void *, void *, void *))orig)(self, _cmd, a1, a2, a3, a4, a5);
     return 0;
@@ -5993,7 +5762,7 @@ static NSString *ZUSExportProfile(void) {
     NSMutableDictionary *prof = [NSMutableDictionary dictionary];
     for (NSString *k in ZUSAllPrefKeys()) prof[k] = @(ZUSReadBool(k, NO));
     prof[@"_app"] = @"ZUS";
-    prof[@"_version"] = @"1.4.61";
+    prof[@"_version"] = @"1.4.62";
     NSData *json = [NSJSONSerialization dataWithJSONObject:prof options:NSJSONWritingPrettyPrinted error:nil];
     NSString *path = [ZUSDocsPath() stringByAppendingPathComponent:@"ZUS-Profile.json"];
     return [json writeToFile:path atomically:YES] ? path : nil;
@@ -7022,7 +6791,7 @@ static void ZUSListScheduleVisibleReapply(void);
             @{@"kind": @"action", @"title": @"Xem nhật ký", @"act": @"logview", @"icon": @"log"},
             @{@"kind": @"action", @"title": @"Báo cáo lỗi (.ips)", @"act": @"crashlist", @"icon": @"warn"},
         ]}];
-        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.61 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
+        [secs addObject:@{@"header": @"", @"footer": @"ZUS 1.4.62 • Thay đổi ăn ngay, không cần mở lại Zalo.", @"rows": @[
             @{@"kind": @"switch", @"title": @"Ghi log gỡ lỗi", @"key": ZUS_KEY_DEBUG, @"def": @YES},
         ]}];
     }
@@ -14770,26 +14539,15 @@ static void ZUSRewriteUpdateUndo(id rcv, SEL _cmd, id entity) {
             if (gRewriteOrigUpdateUndo) gRewriteOrigUpdateUndo(rcv, _cmd, entity);
             return;
         }
-        // 1.4.59 (a): ĐĂNG KÝ PHÁN QUYẾT CHUYỂN
-        // TAY cho cửa ghi DB — đăng ký cho MỌI
-        // lần cửa này chạy (tin chữ lẫn media),
-        // phân loại bằng ĐÚNG bộ phân loại của
-        // cửa này trên entity ở trạng thái
-        // TRƯỚC thu hồi. Nhánh tin chữ ở dưới
-        // bổ sung nội dung gốc vào đúng mục
-        // này; nhánh media chỉ cần phán quyết
-        // media để cửa ghi DB giữ chặn mà
-        // không phải tự phân loại lại trên
-        // entity đã bị thu hồi biến đổi (điểm
-        // chết của 1.4.58 trong log ZUS16).
-        ZUSRewritePendingSet(entity, ZUSRewriteIsMediaEntity(entity), nil);
         // 1.4.53: tin do CHÍNH mình thu hồi — MEDIA vẫn
         // để Zalo xử lý như gốc (ngoài phạm vi vòng này);
-        // tin CHỮ thì chảy tiếp xuống nhánh tin chữ ở
-        // dưới. 1.4.56 (a): nhánh tin chữ nay là CƠ CHẾ
-        // B — tự thu hồi cũng như tin đến: cất bản sao
-        // rồi GỌI GỐC cho Zalo thu hồi thật (xem khối
-        // 1.4.56 ngay dưới nhánh media).
+        // tin CHỮ thì không gọi gốc ở đây nữa mà chảy tiếp
+        // xuống luồng khôi phục chung ở dưới: cùng thứ tự
+        // nguồn nội dung, cùng thẻ, cùng nuốt lệnh thu
+        // hồi. Luồng chung đã có sẵn dự phòng an toàn —
+        // không bóc được nội dung gốc nào thì tự gọi gốc
+        // như cũ, nên đường khôi phục không bao giờ ghi
+        // bong bóng rỗng hay chỉ-có-thẻ.
         BOOL zusRWSelfRecall = ZUSRewriteOwnRecall(entity);
         if (zusRWSelfRecall && ZUSRewriteIsMediaEntity(entity)) {
             if (gRewriteOrigUpdateUndo) gRewriteOrigUpdateUndo(rcv, _cmd, entity);
@@ -14831,61 +14589,12 @@ static void ZUSRewriteUpdateUndo(id rcv, SEL _cmd, id entity) {
             }
             return;
         }
-        // 1.4.56 (a) CƠ CHẾ B — TIN CHỮ: CẤT BẢN SAO
-        // RỒI NHẢ CHO ZALO THU HỒI THẬT. Khối này thay
-        // hẳn luồng cơ chế A của các bản ≤1.4.55 (nuốt
-        // lệnh thu hồi + vá chữ vào entity + xoá cache
-        // mention/RTF + ép tính lại kích thước + ghi
-        // sổ chống-lặp), theo đúng định nghĩa anh chốt
-        // 2026-12-07 00:38: thu hồi phải là THẬT trong
-        // dữ liệu của Zalo (tắt tweak là thấy dòng thu
-        // hồi mặc định của Zalo); khi tweak bật, bản
-        // sao đã cất được HIỆN Ở TẦNG VIEW thay dòng
-        // thu hồi, kèm huy hiệu đỏ (xem móc hiển thị).
-        // Cách làm ở cửa này: bóc nội dung gốc theo
-        // ĐÚNG thứ tự nguồn cũ (originTextRecallMsg →
-        // kho riêng → chữ hiện tại của entity); bóc
-        // được nội dung thật VÀ mã hợp lệ (chốt
-        // 1.4.55) thì cất bản sao vào kho riêng + ghi
-        // mã vào sổ huy hiệu tin chữ — XONG LÀ GỌI
-        // GỐC, luôn luôn, cho mọi tin chữ (kể cả tự
-        // thu hồi): không vá chữ, không xoá cache,
-        // không ép kích thước, không ghi sổ chống-lặp
-        // (cửa chạy lại thì cất lại cùng một nội dung
-        // gốc — vô hại). Cửa này chỉ có entity, KHÔNG
-        // có tay nắm item nên mã rác (kiểu "0" của
-        // tin tự thu hồi) không có đường lấy mã phía
-        // item ở đây: bỏ cất/ghi-sổ cho các tin đó và
-        // ghi rõ "không mã" trong log (phía hiển thị
-        // tra mã phía item sau — nhưng không có bản
-        // sao thì cũng không hiện được, đúng giới
-        // hạn đã nói trước).
-        // 1.4.59 (a): GIỮ TIN NGAY TẠI CỬA —
-        // bổ sung vào luồng 1.4.56 ở trên: sau
-        // khi GỌI GỐC (thu hồi áp thật vào
-        // entity trong bộ nhớ), ghi NGAY nội
-        // dung gốc vừa chụp được trở lại vào
-        // entity, đúng khuôn ghi có điều kiện
-        // 1.4.35/1.4.55 của nhánh khôi phục
-        // trước 1.4.56 (chỉ ghi khi chữ thật
-        // sự đổi, xoá mentionString/rtfString,
-        // set needUpdateSize khi đổi). Lý do
-        // dời khâu giữ về tận cửa: ở đây nội
-        // dung gốc nằm ngay trong entity —
-        // không cần mã (hết điểm mù mã rác
-        // của tin tự thu hồi), không tra kho,
-        // không chờ lượt hiển thị (khâu hiển
-        // thị cơ chế C của 1.4.58 chạy 0 lần
-        // trên trạng thái sống sau thu hồi —
-        // log ZUS16). Dữ liệu bền của Zalo
-        // vẫn ghi thu hồi THẬT nhờ các cửa
-        // đã nhả (parser tin chữ 1.4.56 + cửa
-        // ghi DB theo phán quyết chuyển
-        // tay); phần ghi ở đây chỉ nằm trong
-        // bộ nhớ. Không chụp được nội dung
-        // gốc thì bỏ qua khâu ghi — không
-        // bao giờ ghi rỗng hay ghi dòng thu
-        // hồi thay nội dung.
+        if (!mid.length) {
+            static int tlogMiss = 0;
+            if (tlogMiss++ < 10) ZUSLog(@"viết-lại: tin chữ bị thu hồi nhưng KHÔNG bóc được mã — để gốc xử lý");
+            if (gRewriteOrigUpdateUndo) gRewriteOrigUpdateUndo(rcv, _cmd, entity);
+            return;
+        }
         NSString *original = nil;
         @try { id v = [entity valueForKey:@"originTextRecallMsg"]; if ([v isKindOfClass:[NSString class]]) original = v; } @catch (NSException *e) {}
         if (ZUSRewriteIsPlaceholder(original)) original = ZUSRewriteStoredOriginal(mid);
@@ -14893,57 +14602,41 @@ static void ZUSRewriteUpdateUndo(id rcv, SEL _cmd, id entity) {
             NSString *cur = ZUSRewriteEntityText(entity);
             if (!ZUSRewriteIsPlaceholder(cur)) original = cur;
         }
-        // 1.4.59 (a): nội dung gốc DÙNG ĐƯỢC —
-        // có chữ và không phải dòng thu hồi.
-        // Bổ sung vào mục phán quyết đã đăng
-        // ký ở đầu cửa: cửa ghi DB dùng nó để
-        // cất kho riêng + ghi sổ huy hiệu
-        // theo mã thu hồi thật của nó.
-        NSString *zusRWOriginal = (original.length && !ZUSRewriteIsPlaceholder(original)) ? original : nil;
-        if (zusRWOriginal) ZUSRewritePendingSet(entity, NO, zusRWOriginal);
-        BOOL zusRWBStashed = NO;
-        if (!ZUSRewriteIsPlaceholder(original) && ZUSRewriteTextIdValid(mid)) {
-            ZUSRewriteStoreOriginal(mid, original);
-            ZUSRewriteRecordTextId(mid);
-            zusRWBStashed = YES;
+        if (ZUSRewriteIsPlaceholder(original)) {
+            if (gRewriteOrigUpdateUndo) gRewriteOrigUpdateUndo(rcv, _cmd, entity);
+            return;
         }
-        {
-            static int blog = 0;
-            if (blog++ < 10) ZUSLog(@"viết-lại B: đã cất bản sao + nhả cho Zalo thu hồi thật (id=%@)", zusRWBStashed ? mid : @"không mã");
+        ZUSRewriteStoreOriginal(mid, original);
+        // 1.4.54: bong bóng chỉ hiện NGUYÊN nội dung
+        // gốc — bỏ thẻ chữ nối đuôi "\n[Tin nhắn đã
+        // bị thu hồi]"; dấu thu hồi nay là huy hiệu
+        // đỏ gắn trên cell như media (mã tin được
+        // ghi vào sổ huy hiệu tin chữ ngay dưới).
+        NSString *display = original;
+        // 1.4.35: chỉ ghi lại chữ + ép tính lại kích thước
+        // khi chữ THẬT SỰ đổi — bản cũ ghi vô điều kiện.
+        BOOL zusRWChanged = ![ZUSRewriteEntityText(entity) isEqualToString:display];
+        if (zusRWChanged) { @try { [entity setValue:display forKey:@"message"]; } @catch (NSException *e) {} }
+        @try { [entity setValue:nil forKey:@"mentionString"]; } @catch (NSException *e) {}
+        @try { [entity setValue:nil forKey:@"rtfString"]; } @catch (NSException *e) {}
+        if (zusRWChanged) { @try { [entity setValue:@YES forKey:@"needUpdateSize"]; } @catch (NSException *e) {} }
+        @synchronized (ZUSRewriteProcessedLock()) { [gRewriteProcessedIds addObject:mid]; } // 1.4.47: ghi sổ trong khoá
+        // 1.4.54: ghi mã vào sổ huy hiệu tin chữ để
+        // móc hiển thị gắn huy hiệu đỏ cho bong bóng
+        // này (cửa này chỉ có entity, không có tay
+        // nắm item/cell — như nhánh media ở trên,
+        // chỉ ghi sổ; huy hiệu do lượt hiển thị gắn,
+        // và khôi phục có set needUpdateSize nên ô
+        // sẽ được hiển thị lại ngay).
+        ZUSRewriteRecordTextId(mid);
+        static int blog = 0;
+        if (blog++ < 10) ZUSLog(@"viết-lại: đã ghi sổ huy hiệu tin chữ %@", mid);
+        static int tlog = 0;
+        if (tlog++ < 10) ZUSLog(@"viết-lại: đã giữ bong bóng tin chữ %@", mid);
+        if (zusRWSelfRecall) {
+            static int slog = 0;
+            if (slog++ < 10) ZUSLog(@"viết-lại: đã giữ bong bóng tin TỰ thu hồi (id=%@)", mid);
         }
-        if (gRewriteOrigUpdateUndo) gRewriteOrigUpdateUndo(rcv, _cmd, entity);
-        // 1.4.59 (a): GỌI GỐC XONG — GHI LẠI
-        // NGAY TẠI CỬA: entity vừa bị thu hồi
-        // áp vào (chữ đã thành dòng thu hồi);
-        // ghi nội dung gốc đã chụp trở lại
-        // đúng khuôn 1.4.35/1.4.55 như khâu
-        // hiển thị cơ chế C vẫn làm — chỉ ghi
-        // trường message khi chữ thật sự đổi,
-        // xoá cache mention/RTF, set
-        // needUpdateSize khi đổi để ô tự vẽ
-        // lại và đo lại bong bóng. Lượt hiển
-        // thị sau thấy entity đã mang đúng
-        // bản gốc thì không ghi lại nữa (điều
-        // kiện đổi tự chặn — bong bóng không
-        // nhảy, cùng kỷ luật chống-lặp của
-        // 1.4.35). Không có nội dung gốc thì
-        // không ghi gì cả.
-        if (zusRWOriginal) {
-            NSString *zusRWCur = ZUSRewriteEntityText(entity);
-            BOOL zusRWChanged = ![zusRWCur isEqualToString:zusRWOriginal];
-            if (zusRWChanged) { @try { [entity setValue:zusRWOriginal forKey:@"message"]; } @catch (NSException *e) {} }
-            @try { [entity setValue:nil forKey:@"mentionString"]; } @catch (NSException *e) {}
-            @try { [entity setValue:nil forKey:@"rtfString"]; } @catch (NSException *e) {}
-            if (zusRWChanged) { @try { [entity setValue:@YES forKey:@"needUpdateSize"]; } @catch (NSException *e) {} }
-            if (zusRWChanged) {
-                static BOOL zusRWDoorLogged = NO;
-                if (!zusRWDoorLogged) {
-                    zusRWDoorLogged = YES;
-                    ZUSLog(@"viết-lại C: đã giữ tin ngay tại cửa thu hồi (id=%@)", ZUSRewriteTextIdValid(mid) ? mid : @"không mã");
-                }
-            }
-        }
-        return;
     } @catch (NSException *e) {
         if (gRewriteOrigUpdateUndo) gRewriteOrigUpdateUndo(rcv, _cmd, entity);
     }
@@ -14956,90 +14649,7 @@ static BOOL ZUSRewriteDeleteFile(id rcv, SEL _cmd, id arg) {
 }
 
 static void (*gRewriteOrigProviderUndo)(id, SEL, id, id, id) = NULL;
-static BOOL ZUSRewriteItemIsUndoOrDelete(id item);
-static NSString *ZUSRewriteVaultOriginal(NSString *mid);
-
-// 1.4.61 (a): PHÁP CHỨNG CỬA THAY THẾ
-// ITEM — CHỈ GHI LOG, KHÔNG ĐỔI HÀNH
-// VI. Log máy thật của 1.4.60 (ZUS18)
-// chốt khâu giữ ở cửa parser chạy 0
-// lần cả phiên: sau thu hồi, item
-// không quay lại cửa parser trong
-// trạng thái đã thu hồi — Zalo dựng
-// lại item hiển thị từ hàng dữ liệu
-// qua một đường khác. Điểm dựng lại
-// chưa từng kiểm chứng còn lại là
-// cửa thay thế item của provider
-// (BaseChatTVC.provider:didUndoItem:
-// replaceByNewItem:) — móc viết-lại
-// ở ngay dưới đã gắn ở cửa này từ
-// 1.4.26, thân móc hiện tại CHỈ nuốt
-// lệnh undo ở tầng hiển thị cho media
-// đã ghi sổ (entity của item cũ là
-// media + có mã thì ghi sổ media +
-// gắn huy hiệu cho item rồi KHÔNG
-// gọi gốc), ngoài ra cho gốc chạy
-// nguyên — với tin chữ móc là đường
-// cho-qua thuần tuý; và nó chưa bao
-// giờ ghi một lần chạy nào. Hàm này
-// chạy ở ĐẦU móc, TRƯỚC mọi quyết
-// định (kể cả cổng viết-lại), mỗi lần
-// cửa chạy: tham số của cửa theo mã
-// hoá đã kiểm chứng (v40@0:8@16@24
-// @32 — ba tham số đều là object) là
-// provider, item bị thu hồi (cũ),
-// item thay thế (mới) — đúng thứ tự
-// chữ ký của móc. Đọc PHÒNG THỦ như
-// các khâu pháp chứng sẵn có: mã hai
-// item bằng chuỗi trích phía item
-// của pháp chứng (ZUSRecallItem
-// MessageID, qua chốt hợp lệ 1.4.55
-// khi in), trạng thái chữ của hai
-// entity (độ dài + có phải dòng thu
-// hồi + 30 ký tự đầu), cờ đã thu
-// hồi/xoá của item mới, bản sao theo
-// mã item mới có trong tầm tay hay
-// không (kho riêng → kho thu hồi,
-// ghi rõ nguồn) và chữ item mới có
-// bằng bản sao không. Không ghi gì
-// xuống đâu, không đổi giá trị trả
-// về — thân móc ở dưới giữ nguyên
-// từng dòng.
-static void ZUSReplaceForensicLog(id item, id newItem) {
-    @try {
-        NSString *oldMid = ZUSRecallItemMessageID(item);
-        NSString *newMid = ZUSRecallItemMessageID(newItem);
-        id oldEntity = ZUSVaultEntityOfItem(item);
-        id newEntity = ZUSVaultEntityOfItem(newItem);
-        NSString *oldText = ZUSRewriteEntityText(oldEntity);
-        NSString *newText = ZUSRewriteEntityText(newEntity);
-        NSString *original = nil;
-        NSString *src = @"không";
-        if (ZUSRewriteTextIdValid(newMid)) {
-            NSString *o1 = ZUSRewriteStoredOriginal(newMid);
-            if (o1.length && !ZUSRewriteIsPlaceholder(o1)) { original = o1; src = @"kho riêng"; }
-            else {
-                NSString *o2 = ZUSRewriteVaultOriginal(newMid);
-                if (o2.length && !ZUSRewriteIsPlaceholder(o2)) { original = o2; src = @"kho thu hồi"; }
-            }
-        }
-        NSString *oldHead = oldText.length > 30 ? [oldText substringToIndex:30] : (oldText ?: @"");
-        NSString *newHead = newText.length > 30 ? [newText substringToIndex:30] : (newText ?: @"");
-        ZUSLog(@"pháp chứng thay thế: mã cũ=%@, mã mới=%@ | chữ cũ: dài %lu, dòng thu hồi=%d, đầu \"%@\" | chữ mới: dài %lu, dòng thu hồi=%d, đầu \"%@\" | cờ thu hồi/xoá của item mới=%d | bản sao theo mã mới: %@ | chữ mới bằng bản sao=%d",
-               ZUSRewriteTextIdValid(oldMid) ? oldMid : @"không mã",
-               ZUSRewriteTextIdValid(newMid) ? newMid : @"không mã",
-               (unsigned long)(oldText ? oldText.length : 0), (int)ZUSRewriteIsPlaceholder(oldText), oldHead,
-               (unsigned long)(newText ? newText.length : 0), (int)ZUSRewriteIsPlaceholder(newText), newHead,
-               (int)ZUSRewriteItemIsUndoOrDelete(newItem), src,
-               (original && newText && [newText isEqualToString:original]) ? 1 : 0);
-    } @catch (NSException *e) {}
-}
-
 static void ZUSRewriteProviderUndo(id rcv, SEL _cmd, id provider, id item, id newItem) {
-    // 1.4.61 (a): pháp chứng cửa thay thế —
-    // chỉ ghi log, chạy trước mọi quyết
-    // định; thân móc dưới đây giữ nguyên.
-    ZUSReplaceForensicLog(item, newItem);
     if (ZUSRewriteGate()) {
         @try {
             __unsafe_unretained id entity = ZUSVaultEntityOfItem(item);
@@ -15054,363 +14664,6 @@ static void ZUSRewriteProviderUndo(id rcv, SEL _cmd, id provider, id item, id ne
         } @catch (NSException *e) {}
     }
     if (gRewriteOrigProviderUndo) gRewriteOrigProviderUndo(rcv, _cmd, provider, item, newItem);
-}
-
-// ----- 1.4.56 (a): cơ chế B — tra mã phía item; 1.4.58 (a): cơ chế C — hiện bản sao bằng ghi entity -----
-// Chuỗi trích mã PHÍA ITEM: bản sao đúng thứ tự của
-// khâu cất kho (ZUSVaultCaptureImpl — khoá phẳng
-// trên item: messageId / msgId / globalId /
-// globalMsgId / msgGlobalId / clientId / messageID
-// / id, chỉ nhận chữ/số thuần; hụt thì messageId
-// phẳng của entity; hụt nữa thì bộ mã entity qua
-// ZUSVaultEntityID). Hàm này CHỈ ĐỌC, không cất
-// gì — lõi kho giữ nguyên từng dòng.
-static NSString *ZUSRewriteItemMessageId(id item) {
-    if (!item) return nil;
-    static NSArray *idKeys = nil;
-    if (!idKeys) idKeys = @[@"messageId", @"msgId", @"globalId", @"globalMsgId", @"msgGlobalId", @"clientId", @"messageID", @"id"];
-    for (NSString *k in idKeys) {
-        id v = nil;
-        @try { v = [item valueForKey:k]; } @catch (NSException *e) {}
-        if ([v isKindOfClass:[NSString class]] && [v length]) return v;
-        if ([v isKindOfClass:[NSNumber class]]) return [v stringValue];
-    }
-    __unsafe_unretained id entity = ZUSVaultEntityOfItem(item);
-    if (entity) {
-        id v = nil;
-        @try { v = [entity valueForKey:@"messageId"]; } @catch (NSException *e) {}
-        if ([v isKindOfClass:[NSString class]] && [v length]) return v;
-        if ([v isKindOfClass:[NSNumber class]]) return [v stringValue];
-        NSString *eid = ZUSVaultEntityID(entity);
-        if (eid.length) return eid;
-    }
-    return nil;
-}
-
-// Tra sổ huy hiệu tin chữ THEO MÃ (bản theo-mã của
-// ZUSRewriteIsRecordedText vốn tra theo entity) —
-// cùng tập, cùng khoá, cùng chốt hợp lệ 1.4.55.
-static BOOL ZUSRewriteTextIdIsRecorded(NSString *mid) {
-    if (!ZUSRewriteTextIdValid(mid)) return NO;
-    ZUSRewriteLoadTextIds();
-    @synchronized (gRewriteTextIds) {
-        return [gRewriteTextIds containsObject:mid];
-    }
-}
-
-
-// 1.4.57 (a): ĐỌC THẲNG KHO THU HỒI theo mã tin.
-// Kho bền của kho thu hồi là object đọc qua
-// ZUSReadObject(ZUS_KEY_VAULT) (khoá "recallVault"
-// trong ZUSShared.h): một NSArray các bản ghi
-// NSDictionary mà chính màn hình Kho thu hồi đọc
-// để hiện danh sách (zus_showVault đọc y hệt).
-// Mỗi bản ghi cất ở ZUSVaultCaptureImpl mang
-// khoá trùng "dkey" = "id:<mã tin>" khi trích
-// được mã và trường "text" là nội dung gốc. Hàm
-// này CHỈ ĐỌC: quét tìm bản ghi có dkey khớp
-// "id:<mã>" và trả trường "text" của nó — không
-// đụng một dòng ghi/cất nào của kho. Đây là
-// nguồn lấp đúng điểm mù của 1.4.56: các tin tự
-// thu hồi bóc mã ở cửa viết-lại ra mã rác nên
-// không có bản sao trong kho riêng, nhưng kho
-// thu hồi đã cất chúng từ trước dưới MÃ PHÍA
-// ITEM thật (bằng chứng log ZUS14: khoá
-// id:8563888873843, id:8563837134092…).
-static NSString *ZUSRewriteVaultOriginal(NSString *mid) {
-    if (!ZUSRewriteTextIdValid(mid)) return nil;
-    id v = ZUSReadObject(ZUS_KEY_VAULT);
-    if (![v isKindOfClass:[NSArray class]]) return nil;
-    NSString *want = [@"id:" stringByAppendingString:mid];
-    for (id e in (NSArray *)v) {
-        if (![e isKindOfClass:[NSDictionary class]]) continue;
-        if (![e[@"dkey"] isEqualToString:want]) continue;
-        id t = e[@"text"];
-        if ([t isKindOfClass:[NSString class]] && [t length]) return t;
-    }
-    return nil;
-}
-
-// Đọc cờ "đã thu hồi hoặc đã xoá" ngay trên
-// item (thuộc tính isMessageUndoOrDelete —
-// pháp chứng 1.4.51 đọc đúng trường này bằng
-// valueForKey: trong dấu vân tay và chốt nó
-// là tín hiệu phân biệt thu hồi thật: =1 đúng
-// ở các tin đã thu hồi, =0 ở mọi lượt phân
-// tích thường). CHỈ ĐỌC, trong @try/@catch.
-static BOOL ZUSRewriteItemIsUndoOrDelete(id item) {
-    if (!item) return NO;
-    id v = nil;
-    @try { v = [item valueForKey:@"isMessageUndoOrDelete"]; } @catch (NSException *e) {}
-    return [v isKindOfClass:[NSNumber class]] ? [v boolValue] : NO;
-}
-
-// 1.4.60 (a) CƠ CHẾ C — GIỮ TIN Ở CỬA
-// PARSER (sau gốc): gọi từ móc chung
-// NGAY SAU khi cửa parser tin chữ
-// (MessageTableItem.updateUndoWithParser:)
-// được nhả cho gốc chạy xong — gốc đã
-// áp trạng thái thu hồi lên item, và
-// item + entity + MÃ PHÍA ITEM THẬT +
-// trạng thái sau thu hồi đều đang có
-// trong tay tại đúng điểm này (pháp
-// chứng thu hồi vẫn trích đúng mã thật
-// của tin từ chính item này). Đây là
-// điểm giữ còn thiếu của cơ chế C:
-// log ZUS17 của 1.4.59 chốt khâu giữ
-// tại cửa viết-lại chạy thông nhưng
-// Zalo dựng lại item từ hàng dữ liệu
-// (đã ghi thu hồi thật nhờ cửa ghi DB
-// đã nhả) ngay sau đó, đè mất entity
-// vừa vá; còn khâu hiển thị im lặng.
-// Mọi lần dựng lại tin — thu hồi trực
-// tiếp lẫn nạp từ dữ liệu khi mở app
-// — đều phải qua cửa parser này, nên
-// giữ tại đây là được áp lại mỗi lần
-// dựng. Kỷ luật như khâu hiển thị C:
-// mã phía item (đúng chuỗi trích của
-// pháp chứng/khâu cất kho) qua chốt
-// hợp lệ 1.4.55; trạng thái thu hồi =
-// chữ entity là dòng thu hồi HOẶC cờ
-// isMessageUndoOrDelete trên item
-// bật; nguồn bản sao: kho riêng của
-// lớp viết-lại → kho thu hồi (nguồn
-// kho thì cất thêm vào kho riêng theo
-// mã này cho các lượt sau); ghi vào
-// entity của item đúng khuôn 1.4.35
-// (chỉ ghi khi chữ thật sự đổi, xoá
-// mentionString/rtfString, set
-// needUpdateSize khi đổi) — chỉ ở bộ
-// nhớ, không ghi xuống dữ liệu bền;
-// ghi mã vào sổ huy hiệu tin chữ tại
-// chỗ. Trạng thái thu hồi mà không
-// có bản sao ở đâu: log một lần mỗi
-// phiên. Mã rác hoặc không ở trạng
-// thái thu hồi: im lặng tuyệt đối.
-static void ZUSRewriteParserDoorRestore(id item) {
-    if (!item) return;
-    NSString *mid = ZUSRecallItemMessageID(item);
-    if (!ZUSRewriteTextIdValid(mid)) return;
-    id entity = ZUSVaultEntityOfItem(item);
-    if (!entity) return;
-    NSString *cur = ZUSRewriteEntityText(entity);
-    BOOL undoState = ZUSRewriteIsPlaceholder(cur) || ZUSRewriteItemIsUndoOrDelete(item);
-    if (!undoState) return;
-    NSString *original = ZUSRewriteStoredOriginal(mid);
-    BOOL fromVault = NO;
-    if (!original.length || ZUSRewriteIsPlaceholder(original)) {
-        original = ZUSRewriteVaultOriginal(mid);
-        fromVault = (original.length && !ZUSRewriteIsPlaceholder(original));
-    }
-    if (!original.length || ZUSRewriteIsPlaceholder(original)) {
-        static BOOL logged = NO;
-        if (!logged) { logged = YES; ZUSLog(@"viết-lại C: cửa parser — tin %@ đã thu hồi, không có bản sao", mid); }
-        return;
-    }
-    if (fromVault) ZUSRewriteStoreOriginal(mid, original);
-    BOOL changed = ![cur isEqualToString:original];
-    if (changed) { @try { [entity setValue:original forKey:@"message"]; } @catch (NSException *e) {} }
-    @try { [entity setValue:nil forKey:@"mentionString"]; } @catch (NSException *e) {}
-    @try { [entity setValue:nil forKey:@"rtfString"]; } @catch (NSException *e) {}
-    if (changed) { @try { [entity setValue:@YES forKey:@"needUpdateSize"]; } @catch (NSException *e) {} }
-    ZUSRewriteRecordTextId(mid);
-    if (changed) {
-        static BOOL logged = NO;
-        if (!logged) { logged = YES; ZUSLog(@"viết-lại C: đã giữ tin ở cửa parser (id=%@)", mid); }
-    }
-}
-
-// 1.4.58 (a) CƠ CHẾ C — HIỆN BẢN SAO BẰNG
-// GHI VÀO ENTITY LÚC HIỂN THỊ (thay hẳn khâu
-// thay chữ trên nhãn view của cơ chế B ở
-// 1.4.56/1.4.57 — hàm tìm nhãn bong bóng
-// của hai bản đó ĐÃ XOÁ HẲN: bằng
-// chứng dump pháp chứng bong bóng 1.4.51
-// cho thấy nhãn chữ chính không có khung
-// thật trong ô tại thời điểm hiển thị, và
-// log ZUS15 chốt khâu thay nhãn chạy 0
-// lần). Cách C giữ phần "thật" của B (thu
-// hồi đã ghi vào dữ liệu Zalo ở các cửa đã
-// nhả) và lấy phần hiển thị đã chứng minh
-// của cơ chế A: ghi nội dung gốc vào
-// ENTITY trong bộ nhớ ngay tại lượt hiển
-// thị, đúng kỷ luật ghi có điều kiện
-// 1.4.35 của nhánh khôi phục trước 1.4.56
-// (chỉ ghi khi chữ thật sự đổi, xoá
-// mentionString/rtfString, set
-// needUpdateSize khi đổi để ô hiển thị lại
-// và tự đo lại kích thước). Ghi chỉ ở bộ
-// nhớ — ZUS không ghi gì xuống dữ liệu
-// bền: tắt tweak, Zalo nạp lại từ dữ liệu
-// của nó là thấy đúng dòng thu hồi như
-// Zalo đã ghi. Điều kiện chạy: (i) mã tin
-// hợp lệ (phía item trước, hụt thì phía
-// entity; chốt 1.4.55); (ii) tin đang ở
-// trạng thái thu hồi — chữ entity là dòng
-// thu hồi, HOẶC cờ isMessageUndoOrDelete
-// trên item bật mà có bản sao và chữ hiện
-// tại khác bản sao; (iii) có bản sao theo
-// thứ tự nguồn: kho riêng của lớp viết-lại
-// → kho thu hồi (hàm đọc 1.4.57). Đủ điều
-// kiện: ghi entity, ghi mã vào sổ huy hiệu
-// tin chữ ngay tại chỗ, gắn huy hiệu đỏ
-// bằng đúng hàm sẵn có — cùng cách 1.4.54
-// (huy hiệu do lượt hiển thị gắn; ở đây
-// gắn ngay trong hàm này ngay sau khi ghi,
-// và các lượt sau nhánh "đã ghi sổ" ở móc
-// hiển thị cùng hàm này gắn lại). Tin đã ở
-// trạng thái thu hồi mà KHÔNG có bản sao ở
-// đâu: ghi log một lần mỗi phiên. Lượt
-// hiển thị sau mà entity đã mang sẵn đúng
-// bản sao và mã đã ghi sổ thì chỉ gắn lại
-// huy hiệu, không ghi lại chữ — bong bóng
-// không nhảy.
-static void ZUSRewriteDisplayRestoreC(id cell, id item, id entity) {
-    NSString *mid = ZUSRewriteItemMessageId(item);
-    if (!ZUSRewriteTextIdValid(mid)) {
-        NSString *emid = ZUSRewriteMessageId(entity);
-        if (ZUSRewriteTextIdValid(emid)) mid = emid;
-    }
-    if (!ZUSRewriteTextIdValid(mid)) return;
-    NSString *cur = ZUSRewriteEntityText(entity);
-    NSString *original = ZUSRewriteStoredOriginal(mid);
-    BOOL fromVault = NO;
-    if (!original.length || ZUSRewriteIsPlaceholder(original)) {
-        original = ZUSRewriteVaultOriginal(mid);
-        fromVault = (original.length && !ZUSRewriteIsPlaceholder(original));
-    }
-    BOOL hasOriginal = (original.length && !ZUSRewriteIsPlaceholder(original));
-    BOOL recorded = ZUSRewriteTextIdIsRecorded(mid);
-    // Đã khôi phục từ lượt hiển thị trước:
-    // entity đang mang đúng bản sao và mã đã
-    // ghi sổ — chỉ gắn lại huy hiệu, tuyệt
-    // đối không ghi lại chữ (bong bóng nhảy
-    // là lỗi đã xử ở 1.4.35).
-    if (hasOriginal && recorded && [cur isEqualToString:original]) {
-        ZUSRewriteApplyBadge(cell);
-        return;
-    }
-    BOOL recalled = ZUSRewriteIsPlaceholder(cur);
-    if (!recalled && hasOriginal && ![cur isEqualToString:original] && ZUSRewriteItemIsUndoOrDelete(item)) recalled = YES;
-    if (!recalled) return;
-    if (!hasOriginal) {
-        static BOOL logged = NO;
-        if (!logged) { logged = YES; ZUSLog(@"viết-lại C: tin %@ đã thu hồi nhưng không có bản sao", mid); }
-        return;
-    }
-    // Kỷ luật ghi 1.4.35 (khuôn của nhánh
-    // khôi phục ≤1.4.55): chỉ ghi khi chữ
-    // thật sự đổi; xoá cache mention/RTF
-    // như cũ; set needUpdateSize chỉ khi
-    // đổi để ô hiển thị lại ngay và tự đo
-    // lại kích thước bong bóng.
-    BOOL zusCChanged = ![cur isEqualToString:original];
-    if (zusCChanged) { @try { [entity setValue:original forKey:@"message"]; } @catch (NSException *e) {} }
-    @try { [entity setValue:nil forKey:@"mentionString"]; } @catch (NSException *e) {}
-    @try { [entity setValue:nil forKey:@"rtfString"]; } @catch (NSException *e) {}
-    if (zusCChanged) { @try { [entity setValue:@YES forKey:@"needUpdateSize"]; } @catch (NSException *e) {} }
-    if (!recorded) ZUSRewriteRecordTextId(mid);
-    ZUSRewriteApplyBadge(cell);
-    if (zusCChanged) {
-        if (fromVault) {
-            static BOOL logged = NO;
-            if (!logged) { logged = YES; ZUSLog(@"viết-lại C: đã hiện bản sao (ghi entity) cho tin %@ (nguồn: kho thu hồi)", mid); }
-        } else {
-            static BOOL logged = NO;
-            if (!logged) { logged = YES; ZUSLog(@"viết-lại C: đã hiện bản sao (ghi entity) cho tin %@ (nguồn: kho riêng)", mid); }
-        }
-    }
-}
-
-// 1.4.60 (a): LƯỢT GẮN HUY HIỆU RIÊNG
-// cho tin chữ ĐÃ GIỮ — chạy trong móc
-// hiển thị SAU khâu khôi phục C ở trên
-// (khâu đó giữ nguyên từng dòng). Khe
-// hở của 1.4.59: tin giữ ngay tại cửa
-// viết-lại (hoặc ở cửa parser) thì chữ
-// entity bằng đúng nội dung gốc, mà
-// mọi nhánh gắn huy hiệu trước đây
-// đều chờ chữ là dòng thu hồi nên
-// viên đỏ không bao giờ được gắn cho
-// các tin đó. Lượt này chỉ gắn, không
-// ghi chữ: mã phía item hợp lệ + có
-// trong sổ huy hiệu tin chữ + có bản
-// sao đã cất + chữ entity đang bằng
-// đúng bản sao → gắn viên đỏ bằng
-// đúng hàm sẵn có (hàm tự chống gắn
-// trùng theo tag; gỡ khi ô tái dùng
-// đã có móc prepareForReuse lo).
-static void ZUSRewriteDisplayBadgePass(id cell, id item, id entity) {
-    NSString *mid = ZUSRewriteItemMessageId(item);
-    if (!ZUSRewriteTextIdValid(mid)) {
-        NSString *emid = ZUSRewriteMessageId(entity);
-        if (ZUSRewriteTextIdValid(emid)) mid = emid;
-    }
-    if (!ZUSRewriteTextIdValid(mid)) return;
-    if (!ZUSRewriteTextIdIsRecorded(mid)) return;
-    NSString *original = ZUSRewriteStoredOriginal(mid);
-    if (!original.length || ZUSRewriteIsPlaceholder(original)) original = ZUSRewriteVaultOriginal(mid);
-    if (!original.length || ZUSRewriteIsPlaceholder(original)) return;
-    NSString *cur = ZUSRewriteEntityText(entity);
-    if (![cur isEqualToString:original]) return;
-    ZUSRewriteApplyBadge(cell);
-    static BOOL logged = NO;
-    if (!logged) { logged = YES; ZUSLog(@"viết-lại C: đã gắn huy hiệu cho tin đã giữ (id=%@)", mid); }
-}
-
-// 1.4.61 (a): PHÁP CHỨNG IM LẶNG PHÍA
-// HIỂN THỊ — CHỈ GHI LOG. Ba phiên cơ
-// chế C liên tiếp (1.4.58/1.4.59/
-// 1.4.60) lưới hiển thị im lặng hoàn
-// toàn sau sự kiện thu hồi: không
-// khôi phục, không gắn huy hiệu,
-// không ghi chú thiếu bản sao. Hàm
-// này chạy ở CUỐI nhánh tin chữ của
-// móc hiển thị, sau khâu khôi phục C
-// và lượt gắn huy hiệu ở trên: mã
-// phía item (cùng chuỗi trích của
-// hai khâu đó, hụt thì mã phía
-// entity; qua chốt hợp lệ 1.4.55)
-// hợp lệ + CÓ trong sổ huy hiệu tin
-// chữ, mà trên ô vẫn không có viên
-// đỏ nào (tìm theo tag 0x5A555242
-// trong cây con của ô — đúng cách
-// móc tái dùng vẫn tìm) thì cả hai
-// khâu trên đều đã không bắt được
-// tin này: ghi MỘT dòng cho mỗi mã
-// trong phiên, kèm trạng thái chữ
-// entity lúc đó (dòng thu hồi / bằng
-// đúng bản sao / khác) và có bản sao
-// trong tầm tay hay không (kho riêng
-// → kho thu hồi). Chỉ đọc + ghi log;
-// mọi nhánh sẵn có giữ nguyên từng
-// dòng. Tập mã đã ghi log nạp một
-// lần bằng dispatch_once + khoá
-// @synchronized (kỷ luật 1.4.47).
-static void ZUSDisplaySilenceForensic(id cell, id item, id entity) {
-    NSString *mid = ZUSRewriteItemMessageId(item);
-    if (!ZUSRewriteTextIdValid(mid)) {
-        NSString *emid = ZUSRewriteMessageId(entity);
-        if (ZUSRewriteTextIdValid(emid)) mid = emid;
-    }
-    if (!ZUSRewriteTextIdValid(mid)) return;
-    if (!ZUSRewriteTextIdIsRecorded(mid)) return;
-    if ([cell isKindOfClass:[UIView class]] && [(UIView *)cell viewWithTag:0x5A555242]) return;
-    static NSMutableSet *logged = nil;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ logged = [NSMutableSet set]; });
-    @synchronized (logged) {
-        if ([logged containsObject:mid]) return;
-        [logged addObject:mid];
-    }
-    NSString *cur = ZUSRewriteEntityText(entity);
-    NSString *original = ZUSRewriteStoredOriginal(mid);
-    if (!original.length || ZUSRewriteIsPlaceholder(original)) original = ZUSRewriteVaultOriginal(mid);
-    BOOL hasOriginal = (original.length && !ZUSRewriteIsPlaceholder(original));
-    NSString *state = @"khác";
-    if (ZUSRewriteIsPlaceholder(cur)) state = @"placeholder";
-    else if (hasOriginal && [cur isEqualToString:original]) state = @"bằng bản sao";
-    ZUSLog(@"pháp chứng hiển thị: tin đã ghi sổ nhưng lưới không bắt (id=%@, trạng thái=%@, có bản sao=%@)", mid, state, hasOriginal ? @"có" : @"không");
 }
 
 static void (*gRewriteOrigDisplay)(id, SEL, id, BOOL) = NULL;
@@ -15430,22 +14683,6 @@ static void ZUSRewriteDisplay(id rcv, SEL _cmd, id item, BOOL retry) {
         // prepareForReuse lo sẵn.
         if (entity && !ZUSRewriteIsMediaEntity(entity) && ZUSRewriteIsRecordedText(entity)) {
             ZUSRewriteApplyBadge(rcv);
-        }
-        // 1.4.58 (a): cơ chế C — tin chữ đã thu hồi
-        // THẬT trong dữ liệu Zalo thì ghi bản sao
-        // vào entity ngay tại lượt hiển thị này
-        // (hàm ở trên; kèm huy hiệu đỏ như 1.4.54).
-        if (entity && !ZUSRewriteIsMediaEntity(entity)) {
-            ZUSRewriteDisplayRestoreC(rcv, item, entity);
-            // 1.4.60 (a): lượt gắn huy hiệu riêng cho
-            // tin đã giữ (chữ entity đã bằng bản sao
-            // nên khâu khôi phục ở trên bỏ qua) —
-            // chạy sau, khâu khôi phục không đổi.
-            ZUSRewriteDisplayBadgePass(rcv, item, entity);
-            // 1.4.61 (a): pháp chứng im lặng —
-            // chỉ ghi log khi mã đã ghi sổ mà
-            // không khâu nào ở trên bắt được.
-            ZUSDisplaySilenceForensic(rcv, item, entity);
         }
     } @catch (NSException *e) {}
 }
@@ -16372,7 +15609,7 @@ static void ZUSShowActivationPopup(void) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ZUSApplyTabHiding(); });
             }
         }
-        ZUSLog(@"ZUS 1.4.61 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
+        ZUSLog(@"ZUS 1.4.62 nạp vào Zalo (bật=%d, unseen=%d, ẩn đang nhập=%d, lite=%d)", gEnabled, gUnseen, gHideTyping, gLiteMode);
         {
             NSDictionary *fp0 = ZUSReadFilePrefs();
             id fe0 = fp0[ZUS_KEY_ENABLED];

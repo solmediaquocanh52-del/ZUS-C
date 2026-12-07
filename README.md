@@ -1,8 +1,17 @@
-# ZUS 1.4.61 (gói com.anhdang.zalounseen)
+# ZUS 1.4.62 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.62
+
+Thống nhất một lần — chống thu hồi quay về cơ chế A đã chứng minh của 1.4.55 (giữ nguyên bộ code hoàn chỉnh của 1.4.61 ngoài vùng chống thu hồi):
+
+- Sáu vòng thử nghiệm cơ chế B/C ở 1.4.56–1.4.61 (cho Zalo thu hồi thật trong dữ liệu rồi hiện lại bản sao đã cất) đều thua trên máy thật, log ZUS14–ZUS20: cửa parser không bao giờ thấy item trong trạng thái đã thu hồi; cửa thay thế item nổ quá sớm — cả hai item đều không có mã và vẫn mang nguyên văn; lưới hiển thị không bao giờ nhìn thấy item sau khi Zalo dựng lại từ hàng dữ liệu. Không còn điểm bám đã kiểm chứng cho hướng B/C.
+- Bản này gỡ toàn bộ mã thử nghiệm B/C trong một lần: nhả cửa parser tin chữ (1.4.56), nhánh cất-rồi-gọi-gốc ở cửa viết-lại (1.4.56), nhả cửa ghi DB + sổ phán quyết chuyển tay + ghi sổ hai mã (1.4.57–1.4.60), giữ tin ở cửa parser (1.4.60), khâu khôi phục C + lượt gắn huy hiệu ở lượt hiển thị (1.4.58–1.4.60), hai khâu pháp chứng cửa thay thế + im lặng hiển thị (1.4.61).
+- Đặt lại nguyên vẹn cơ chế A của 1.4.55: chặn lệnh thu hồi ngay tại các cửa, ghi nội dung gốc trở lại entity đúng khuôn ghi có điều kiện 1.4.35, viên đỏ "Đã thu hồi" do lượt hiển thị gắn theo sổ huy hiệu tin chữ (có chốt chặn mã rác + dọn sổ của 1.4.55). Vùng chống thu hồi được đối chiếu giống hệt từng byte với bản 1.4.55 đã chạy đúng trên máy anh.
+- Media giữ nguyên (vẫn là cơ chế A từ đầu); đếm ngược, làm mờ danh sách, kho thu hồi, Anonymous và mọi tính năng khác giữ nguyên 1.4.61.
 
 ## Cập nhật 1.4.61
 
