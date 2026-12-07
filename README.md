@@ -1,8 +1,18 @@
-# ZUS 1.4.58 (gói com.anhdang.zalounseen)
+# ZUS 1.4.59 (gói com.anhdang.zalounseen)
 
 Tweak chích vào Zalo trên máy đã jailbreak: đọc tin nhắn mà bên kia không thấy
 "đã xem" — đoạn chat vẫn giữ chữ đậm như chưa đọc — kèm tắt "đang nhập...",
 chặn "đã nhận", chống thu hồi, ẩn đã xem Story và bộ công cụ danh bạ riêng.
+
+## Cập nhật 1.4.59
+
+Cơ chế C tin chữ — giữ tin ngay tại cửa thu hồi + phán quyết chuyển tay cho cửa ghi DB (giữ nguyên bộ code hoàn chỉnh của 1.4.58 ngoài đúng hai điểm):
+
+- Log máy thật của 1.4.58 (ZUS16, phiên 08:15, hai lần tự thu hồi 08:15:54 + 08:16:17) chốt cả hai khâu của cơ chế C đều không tới đích: (1) cửa ghi cơ sở dữ liệu vẫn chặn — nhưng log đánh giá mới đã kết án được đúng chốt: "kết quả=chặn, lý do=entity là media" cho đúng sự kiện cửa viết-lại báo media=0 (tin chữ) — cửa ghi DB tự phân loại entity ở trạng thái SAU thu hồi (đã bị lệnh thu hồi biến đổi) nên đọc sai; (2) khâu hiện bản sao ở lượt hiển thị chạy 0 lần trên trạng thái sống sau thu hồi (phiên không có lần mở lại app nào sau thu hồi, nên ca nạp-lạnh nó nhắm tới chưa từng diễn ra).
+- Điểm sửa 1 — giữ tin ngay tại cửa viết-lại (tin chữ): chụp nội dung gốc từ entity TRƯỚC khi gọi gốc, theo đúng thứ tự nguồn cũ (originTextRecallMsg → kho riêng → chữ hiện tại của entity) — không cần mã tin, nên ca mã rác của tin tự thu hồi hết đường gây lỗi. Cho Zalo áp thu hồi thật xong, GHI NGAY nội dung gốc trở lại entity trong bộ nhớ, đúng khuôn ghi có điều kiện 1.4.35/1.4.55 (chỉ ghi khi chữ thật sự đổi, xoá mentionString/rtfString, set needUpdateSize khi đổi) — chính khâu giữ đã chứng minh từ 1.4.26. Không chụp được nội dung gốc thì không ghi gì cả. Dữ liệu bền của Zalo vẫn ghi thu hồi thật nhờ các cửa đã nhả; phần ghi này chỉ nằm trong bộ nhớ.
+- Điểm sửa 2 — phán quyết chuyển tay: cửa viết-lại đăng ký phán quyết chữ/media (kèm nội dung gốc của tin chữ) vào một sổ nhỏ (tối đa 64 mục, khoá bằng con trỏ entity, mọi truy cập qua một khoá @synchronized riêng) cho MỌI lần thu hồi. Cửa ghi DB tra sổ TRƯỚC: trúng phán quyết tin chữ thì nhả — gọi gốc nguyên 5 tham số — rồi cất bản sao vào kho riêng + ghi sổ huy hiệu theo mã thu hồi THẬT undoGlobalId (tham số 2, số nguyên theo mã hoá đã kiểm chứng, không đụng như đối tượng); trúng phán quyết media thì giữ chặn như cũ; trượt phán quyết thì đi đường tự phân loại của 1.4.58 như cũ, và log đánh giá ghi rõ đi đường nào ("phán quyết chuyển tay từ cửa thu hồi" hay "tự phân loại — không có phán quyết chuyển tay").
+- Khâu hiển thị cơ chế C của 1.4.58 giữ nguyên từng dòng, làm đường nạp-lạnh: mở app lại, entity nạp từ dữ liệu là dòng thu hồi, khâu đó ghi lại bản sao từ kho riêng/kho thu hồi và gắn viên đỏ.
+- Media và mọi tính năng khác — đếm ngược, làm mờ danh sách, kho thu hồi, Anonymous, cửa parser tin chữ đã nhả ở 1.4.56, hàm đọc kho 1.4.57, khâu cất-bản-sao-rồi-gọi-gốc ở cửa viết-lại — giữ nguyên 1.4.58.
 
 ## Cập nhật 1.4.58
 
